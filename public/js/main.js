@@ -73,6 +73,7 @@ function onMsg(m) {
       S.others.clear(); S.seats.clear();
       for (const p of m.players) { setPerson(p); if (p.seat) S.seats.set(p.seat, p.id); }
       $('meBtn').textContent = S.me.name;
+      $('adminBtn').classList.toggle('hidden', !m.mayor);
       updateCount();
       if (!started) {
         started = true;
