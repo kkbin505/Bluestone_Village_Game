@@ -1,7 +1,8 @@
 // 渲染：地面 → 按 y 排序的物件与角色 → 夜色与灯光 → 名字、气泡（屏幕空间）
 import { TILE, W, H, map } from '/shared/map.js';
 import { charById } from '/shared/characters.js';
-import { buildGround, objectSprite, charSheet, catSprite, dogSprite, DOG_W, DOG_H, FW, FH } from './sprites.js';
+import { buildGround, objectSprite, charSheet, catSprite, dogSprite, DOG_W, DOG_H, FW, FH, bedSprite, cropSprite } from './sprites.js';
+import { stage, dayKey } from '/shared/farm.js';
 
 function wrap(ctx, text, maxW) {
   const lines = [];
@@ -99,6 +100,56 @@ export function createRenderer(canvas) {
   const bubble = (sx, sy, text, alpha) => drawBubble(ctx, dpr, sx, sy, text, alpha);
   const label = (sx, sy, text, color) => drawLabel(ctx, dpr, sx, sy, text, color);
 
+  // —— 菜园 ——
+  const PIPE = '#9fbf5a', PIPE_HI = '#c3dc7a', PIPE_JOINT = '#6f8f3a';
+  const bedRows = [...new Set(map.farm.map((p) => p.ty))];
+  const farmX0 = Math.min(...map.farm.map((p) => p.tx)) * TILE, farmX1 = (Math.max(...map.farm.map((p) => p.tx)) + 2) * TILE;
+  function drawFarmGround(F, serverNow) {
+    const today = dayKey(serverNow);
+    for (const spot of map.farm) {
+      const pl = F.plots[spot.id];
+      ctx.drawImage(bedSprite(pl?.wet === today || F.autoDay === today), spot.tx * TILE, spot.ty * TILE);
+    }
+    // 竹管：每排菜畦上沿一根横管，东头一根竖管接到水桶
+    for (const ty of bedRows) {
+      const y = ty * TILE;
+      ctx.fillStyle = PIPE; ctx.fillRect(farmX0, y, farmX1 - farmX0, 2);
+      ctx.fillStyle = PIPE_HI; ctx.fillRect(farmX0, y, farmX1 - farmX0, 1);
+      ctx.fillStyle = PIPE_JOINT;
+      for (let x = farmX0; x < farmX1; x += 8) ctx.fillRect(x, y, 1, 2);
+    }
+    const vx = farmX1 - 4, vy0 = bedRows[0] * TILE, vy1 = bedRows.at(-1) * TILE + 2;
+    ctx.fillStyle = PIPE; ctx.fillRect(vx, vy0, 2, vy1 - vy0);
+    ctx.fillStyle = PIPE_HI; ctx.fillRect(vx, vy0, 1, vy1 - vy0);
+  }
+  // 浇水：5 点自动浇水时每根竹管往下滴水 40 秒；有人亲手浇水时那一格溅起水花
+  function drawFarmWater(F, serverNow, t, fx) {
+    const auto = serverNow - (F.autoAt || 0);
+    if (auto >= 0 && auto < 40000) {
+      const fade = Math.min(1, (40000 - auto) / 3000);
+      ctx.fillStyle = `rgba(120,190,240,${0.85 * fade})`;
+      for (const spot of map.farm) for (const nx of [3, 8, 13]) {
+        const ox = spot.tx * TILE + nx, oy = spot.ty * TILE + 2;
+        for (let k = 0; k < 2; k++) {
+          const ph = ((t / 55 + nx * 3 + spot.tx * 5 + k * 6) % 12);
+          ctx.fillRect(ox, oy + ph, 1, 2);
+        }
+      }
+    }
+    if (!fx) return;
+    for (const [id, f] of fx) {
+      const spot = map.farm.find((p) => p.id === id);
+      const k = (t - f.start) / 1400;
+      if (!spot || k > 1) { fx.delete(id); continue; }
+      ctx.fillStyle = `rgba(140,200,245,${1 - k * 0.6})`;
+      for (let i = 0; i < 7; i++) {
+        const x = spot.tx * TILE + 2 + ((i * 5 + 3) % 12);
+        const y = spot.ty * TILE - 8 + ((t / 40 + i * 7) % 18);
+        ctx.fillRect(x, y, 1, 2);
+      }
+    }
+  }
+
   function draw(S, now) {
     const t = now;
     const me = S.me;
@@ -115,6 +166,9 @@ export function createRenderer(canvas) {
     ctx.setTransform(scale, 0, 0, scale, -cam.x * scale, -cam.y * scale);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(ground[Math.floor(t / 600) % 2], 0, 0);
+    const serverNow = Date.now() + S.timeOffset;
+    const F = S.farm;
+    if (F) drawFarmGround(F, serverNow);
 
     // 收集可见对象
     const x0 = cam.x - 64, x1 = cam.x + vw + 64, y0 = cam.y - 16, y1 = cam.y + vh + 100;
@@ -129,10 +183,15 @@ export function createRenderer(canvas) {
     for (const p of S.others.values()) people.push({ y: p.y + (p.seat ? 4 : 0), p });
     people.push({ y: me.y + (me.seat ? 4 : 0), p: me });
     for (const e of people) list.push(e);
+    if (F) for (const spot of map.farm) {
+      const pl = F.plots[spot.id];
+      if (pl) list.push({ y: (spot.ty + 1) * TILE - 0.5, plant: cropSprite(pl.crop, stage(pl, serverNow, F.grow)), spot });
+    }
     list.sort((a, b) => a.y - b.y);
 
     for (const e of list) {
-      if (e.o) {
+      if (e.plant) ctx.drawImage(e.plant, e.spot.tx * TILE, (e.spot.ty + 1) * TILE - 20);
+      else if (e.o) {
         const img = objectSprite(e.o);
         const dx = e.o.tx * TILE + Math.floor((e.o.tw * TILE - img.width) / 2);
         const dy = (e.o.ty + e.o.th) * TILE - img.height;
@@ -155,6 +214,8 @@ export function createRenderer(canvas) {
         if (look) drawChar(look, p.x, p.y, p.dir, p.moving, p.seat, t, p.phase || 0);
       }
     }
+
+    if (F) drawFarmWater(F, serverNow, t, S.farmFx);
 
     // 越靠近海边，画面越染上金色的黄昏光
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -233,7 +294,7 @@ export function createRenderer(canvas) {
     }
     // 交互提示标记
     if (S.target) {
-      const [sx, sy] = toScreen(S.target.x, S.target.y - (S.target.kind === 'seat' ? 14 : 30));
+      const [sx, sy] = toScreen(S.target.x, S.target.y - ({ seat: 14, plot: 6 }[S.target.kind] ?? 30));
       const bob = Math.sin(now / 200) * 2 * dpr;
       ctx.fillStyle = '#ffe08a';
       ctx.beginPath();

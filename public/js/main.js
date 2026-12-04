@@ -1,6 +1,7 @@
 // 游戏主循环：状态、移动、联网消息、交互
 import { isBlocked, map, seatById } from '/shared/map.js';
 import { NPCS, kidPos, dogPos } from '/shared/npcs.js';
+import { CROPS, stage, isRipe, dayKey, fmtHour } from '/shared/farm.js';
 import { createRenderer } from './render.js';
 import { createInput } from './input.js';
 import { createNet } from './net.js';
@@ -14,7 +15,7 @@ const SPEED = 64;
 
 const S = {
   me: null, others: new Map(), npcs: [], seats: new Map(),
-  bubbles: new Map(), emoteFx: new Map(), timeOffset: 0, ai: false, emotes: [], target: null, whisperTo: null,
+  bubbles: new Map(), emoteFx: new Map(), farm: null, farmFx: new Map(), timeOffset: 0, ai: false, emotes: [], target: null, whisperTo: null,
 };
 const params = new URLSearchParams(location.search);
 if (params.has('night')) S.forceNight = 0.55;
@@ -49,7 +50,7 @@ function onMsg(m) {
   switch (m.t) {
     case 'welcome': {
       S.timeOffset = m.time - Date.now();
-      S.ai = m.ai; S.emotes = m.emotes;
+      S.ai = m.ai; S.emotes = m.emotes; S.farm = m.farm;
       S.me = { ...m.you, moving: false, seat: null };
       S.others.clear(); S.seats.clear();
       for (const p of m.players) { setPerson(p); if (p.seat) S.seats.set(p.seat, p.id); }
@@ -112,7 +113,7 @@ function onMsg(m) {
     }
     case 'profile': {
       const p = m.id === S.me.id ? S.me : S.others.get(m.id);
-      if (p) { p.sign = m.sign; p.stats = m.stats; }
+      if (p) { p.sign = m.sign; p.stats = m.stats; p.harvest = m.harvest; }
       break;
     }
     case 'status': {
@@ -122,6 +123,16 @@ function onMsg(m) {
       p.status = m.s;
       break;
     }
+    case 'farm_plot':
+      if (m.plot) S.farm.plots[m.id] = m.plot; else delete S.farm.plots[m.id];
+      if (m.fx === 'water') S.farmFx.set(m.id, { start: performance.now() });
+      if (m.fx === 'water' && m.by !== S.me.id) S.emoteFx.set(m.by, { e: '💧', start: performance.now(), until: performance.now() + 1500 });
+      break;
+    case 'farm_auto':
+      S.farm.autoDay = m.autoDay; S.farm.autoAt = m.autoAt;
+      ui.log([[`💧 ${fmtHour(S.farm.waterHour)}到了，竹管开闸，给整片菜园浇了一遍水`]], 'sys');
+      break;
+    case 'farm_log': ui.log([[m.text]], 'sys'); break;
     case 'ai': ui.aiReply(m); break;
     case 'game': ui.onGame(m); break;
     case 'game_public':
@@ -149,11 +160,30 @@ function findTarget() {
   for (const a of map.arcades) consider('arcade', { ...a, name: '游戏机' }, a.x, a.y, 20, -4);
   for (const s of map.seats) if (!S.seats.has(s.id)) consider('seat', s, s.x, s.y, 22, 4);
   for (const p of S.others.values()) consider('player', p, p.x, p.y, 24, 2);
+  // 菜畦：优先选面朝的那一格（站在田垄上时上下两排一样近）
+  const [fx, fy] = [[0, 1], [-1, 0], [1, 0], [0, -1]][me.dir] || [0, 1];
+  for (const spot of map.farm) {
+    const dx = spot.x - me.x, dy = spot.y - me.y, d = Math.hypot(dx, dy) || 1;
+    consider('plot', spot, spot.x, spot.y, 26, -10 * (dx * fx + dy * fy) / d);
+  }
   return best;
 }
 
 const ACTION_LABEL = { npc: '对话', examine: '查看', seat: '坐下', player: '招呼', arcade: '玩游戏' };
-const actionLabel = (t) => (t.kind === 'examine' && t.ref.vista ? '眺望' : t.kind === 'seat' && t.ref.view ? '看海' : ACTION_LABEL[t.kind]);
+const actionLabel = (t) => (t.kind === 'plot' ? plotAction(t.ref) : t.kind === 'examine' && t.ref.vista ? '眺望' : t.kind === 'seat' && t.ref.view ? '看海' : ACTION_LABEL[t.kind]);
+const serverTime = () => Date.now() + S.timeOffset;
+function plotAction(spot) {
+  const pl = S.farm?.plots[spot.id], now = serverTime();
+  if (!pl) return '种菜';
+  if (isRipe(pl, now, S.farm.grow)) return '采摘';
+  return pl.hand?.includes(dayKey(now)) ? '看看' : '浇水';
+}
+function plotName(spot) {
+  const pl = S.farm?.plots[spot.id];
+  if (!pl) return '空菜畦';
+  const ripe = stage(pl, serverTime(), S.farm.grow) === 3 ? '（熟了）' : '';
+  return `${pl.owner === S.me.id ? '我' : pl.ownerName}的${CROPS[pl.crop].name}${ripe}`;
+}
 const seatName = (s) => (s.table ? '茶桌' : s.view ? '观日长椅' : '长椅');
 
 function leaveVista() {
@@ -175,6 +205,7 @@ function interact() {
   else if (t.kind === 'examine') ui.openExamine(t.ref);
   else if (t.kind === 'seat') send({ t: 'sit', seat: t.ref.id });
   else if (t.kind === 'player') ui.openPlayerMenu(t.ref);
+  else if (t.kind === 'plot') ui.openPlot(t.ref);
 }
 $('btnA').onclick = interact;
 
@@ -284,7 +315,8 @@ function update(dt, now) {
   S.target = ui.dialogOpen() ? null : findTarget();
   const label = vista.isOpen() ? (me.seat ? '起身' : '返回') : me.seat ? '起身' : S.target ? actionLabel(S.target) : '交互';
   if ($('btnA').textContent !== label) $('btnA').textContent = label;
-  const hint = !me.seat && S.target ? `${actionLabel(S.target)}：${S.target.ref.name || (S.target.kind === 'seat' ? seatName(S.target.ref) : '')}` : '';
+  const tname = (t) => (t.kind === 'plot' ? plotName(t.ref) : t.ref.name || (t.kind === 'seat' ? seatName(t.ref) : ''));
+  const hint = !me.seat && S.target ? `${actionLabel(S.target)}：${tname(S.target)}` : '';
   if ($('prompt').textContent !== hint) { $('prompt').textContent = hint; $('prompt').classList.toggle('show', !!hint); }
   // 时钟
   const d = new Date(serverNow);

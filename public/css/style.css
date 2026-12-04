@@ -197,3 +197,7 @@ body.arcading #toast { z-index: 60; }
   body.touch .ar-mid { order: -1; width: 100%; justify-content: center; align-self: auto; margin: 0 0 4px; }
   .ar-ab { width: 150px; }
 }
+/* 菜园面板 */
+#menu .info { font-size: 13px; line-height: 1.55; color: #5a4632; max-width: 250px; }
+#menu .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#menu button:disabled { opacity: .45; }

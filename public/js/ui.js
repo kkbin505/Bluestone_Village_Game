@@ -1,6 +1,7 @@
 // 界面：对话框、聊天、表情、玩家菜单、名帖、茶桌小游戏、提示
 import { charById } from '/shared/characters.js';
 import { seatById } from '/shared/map.js';
+import { CROPS, MAX_PLOTS, stage, isRipe, yieldOf, canHarvest, othersMayPickAt, dayKey, fmtDur, fmtHour } from '/shared/farm.js';
 import { charSheet, FW } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
@@ -143,7 +144,7 @@ export function createUI({ S, send, onFx }) {
     const g = $('portrait').getContext('2d');
     g.clearRect(0, 0, 48, 48);
     g.font = '32px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText({ tree: '🌳', well: '🪣', stele: '🪨' }[id] || '❔', 24, 26);
+    g.fillText({ tree: '🌳', well: '🪣', stele: '🪨', tank: '🎋', scarecrow: '🌾' }[id] || '❔', 24, 26);
   }
 
   function showPage() {
@@ -250,6 +251,8 @@ export function createUI({ S, send, onFx }) {
     info.appendChild(el('div', 'role', `${c.title} —— ${c.desc}`));
     const st = p.stats || { w: 0, l: 0, d: 0 };
     info.appendChild(el('div', 'stats', `茶桌战绩：胜 ${st.w} · 负 ${st.l} · 平 ${st.d}`));
+    const hv = Object.entries(p.harvest || {}).filter(([k, n]) => CROPS[k] && n > 0);
+    info.appendChild(el('div', 'stats', `菜园收成：${hv.length ? hv.map(([k, n]) => `${CROPS[k].icon}×${n}`).join(' ') : '还没有'}`));
     if (isMe) {
       const f = el('form', 'sign');
       const inp = el('input'); inp.maxLength = 30; inp.placeholder = '写一句签名…'; inp.value = p.sign || '';
@@ -273,6 +276,56 @@ export function createUI({ S, send, onFx }) {
     box.classList.remove('hidden');
   }
   $('card').addEventListener('click', (e) => { if (e.target.id === 'card') closePanels(); });
+
+  // ---------- 菜园 ----------
+  function openPlot(spot) {
+    closePanels();
+    const F = S.farm, now = Date.now() + S.timeOffset, today = dayKey(now);
+    const pl = F.plots[spot.id];
+    const m = $('menu');
+    const add = (text, fn, disabled) => {
+      const b = el('button', '', text);
+      b.disabled = !!disabled;
+      b.onclick = () => { closePanels(); fn(); };
+      m.appendChild(b);
+      return b;
+    };
+    const line = (text) => m.appendChild(el('div', 'info', text));
+    if (!pl) {
+      m.replaceChildren(el('div', 'title', '🌱 空菜畦'));
+      const mine = Object.values(F.plots).filter((q) => q.owner === S.me.id).length;
+      line(`种下后 ${fmtDur(F.grow)}成熟。每天${fmtHour(F.waterHour)}竹管会自动浇水；亲手浇水的日子越多，收得越多。`);
+      if (mine >= MAX_PLOTS) line(`你已经种了 ${MAX_PLOTS} 块地，先收了再种吧。`);
+      const grid = el('div', 'grid');
+      for (const [k, c] of Object.entries(CROPS)) {
+        const b = el('button', '', `${c.icon} ${c.name}`);
+        b.disabled = mine >= MAX_PLOTS;
+        b.onclick = () => { closePanels(); send({ t: 'farm_plant', plot: spot.id, crop: k }); };
+        grid.appendChild(b);
+      }
+      m.appendChild(grid);
+    } else {
+      const c = CROPS[pl.crop];
+      const mineP = pl.owner === S.me.id;
+      m.replaceChildren(el('div', 'title', `${c.icon} ${mineP ? '我' : pl.ownerName}的${c.name}`));
+      const st = stage(pl, now, F.grow);
+      const handN = Math.min(3, (pl.hand || []).length);
+      if (isRipe(pl, now, F.grow)) {
+        line(`熟了！能收 ${yieldOf(pl)} ${c.unit}（亲手浇水 ${handN} 天）。`);
+        if (canHarvest(pl, S.me.id, now, F.grow)) add('🧺 采摘', () => send({ t: 'farm_harvest', plot: spot.id }));
+        else line(`等 ${pl.ownerName} 来摘。再过 ${fmtDur(othersMayPickAt(pl, F.grow) - now)} 还没人摘的话，你可以帮忙收。`);
+      } else {
+        line(`${['刚种下', '发芽了', '长叶子了'][st]}，还要 ${fmtDur(pl.planted + F.grow - now)}成熟。`);
+        const handToday = (pl.hand || []).includes(today);
+        const wet = pl.wet === today || F.autoDay === today;
+        line(handToday ? '💧 今天已经亲手浇过水了。' : wet ? '💧 竹管今天已经浇过了，再亲手浇一遍能多收一点。' : `🏜️ 今天还没浇水（${fmtHour(F.waterHour)}竹管会自动浇）。`);
+        line(`现在能收 ${yieldOf(pl)} ${c.unit}（亲手浇水 ${handN} 天，最多 +3）。`);
+        add(mineP ? '💧 浇水' : `💧 帮 ${pl.ownerName} 浇水`, () => send({ t: 'farm_water', plot: spot.id }), handToday);
+      }
+    }
+    add('离开', () => {});
+    m.classList.remove('hidden');
+  }
 
   // ---------- 茶桌小游戏 ----------
   const G = { state: 'idle', type: null, my: null };
@@ -377,5 +430,5 @@ export function createUI({ S, send, onFx }) {
   $('btnEmote').onclick = openEmotes;
   $('meBtn').onclick = () => openCard(S.me);
 
-  return { toast, log, openChat, openDialog, openExamine, advance, aiReply, openPlayerMenu, openCard, onGame, refreshGame, closeAll, busy, dialogOpen: () => !!D.npc };
+  return { toast, log, openChat, openDialog, openExamine, openPlot, advance, aiReply, openPlayerMenu, openCard, onGame, refreshGame, closeAll, busy, dialogOpen: () => !!D.npc };
 }
