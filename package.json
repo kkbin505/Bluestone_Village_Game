@@ -2,6 +2,7 @@
   "name": "bluestone-village-game",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "青石村 —— 古风像素多人社交网页游戏",
   "type": "module",
   "scripts": {
