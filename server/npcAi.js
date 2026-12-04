@@ -1,6 +1,7 @@
-// NPC AI 闲聊：同时支持 OpenAI 与 通义千问（DashScope OpenAI 兼容接口）
+// NPC AI 闲聊：支持 OpenAI、通义千问（DashScope OpenAI 兼容接口）和 Claude（server/claudeAi.js）
 import { WORLD_LORE } from '../shared/npcs.js';
 import { charById } from '../shared/characters.js';
+import { createClaude, CLAUDE_DEFAULT_MODEL } from './claudeAi.js';
 
 const PRESETS = {
   openai: {
@@ -29,18 +30,29 @@ export function createAI(env = process.env) {
       model: env[`${U}_MODEL`] || p.model,
     });
   }
+  const claudeKey = env.CLAUDE_API_KEY || env.ANTHROPIC_API_KEY;
+  if (claudeKey) {
+    const model = env.CLAUDE_MODEL || CLAUDE_DEFAULT_MODEL;
+    const claude = createClaude({ apiKey: claudeKey, model });
+    // Claude 的 system 单独传，messages 只含 user / assistant
+    providers.push({
+      name: 'claude', label: 'Claude', model,
+      call: ([sys, ...rest]) => claude.reply(sys.content, rest),
+    });
+  }
   // 主用方排在最前，其余作为失败时的备用
   const primary = (env.AI_PROVIDER || '').toLowerCase();
   providers.sort((a, b) => (b.name === primary) - (a.name === primary));
 
   if (providers.length) console.log(`[ai] 已启用：${providers.map((p) => `${p.label}(${p.model})`).join(' → ')}`);
-  else console.log('[ai] 未配置 OPENAI_API_KEY / DASHSCOPE_API_KEY，NPC 闲聊已关闭');
+  else console.log('[ai] 未配置 OPENAI_API_KEY / DASHSCOPE_API_KEY / CLAUDE_API_KEY，NPC 闲聊已关闭');
 
   const history = new Map(); // `${playerId}:${npcId}` -> messages
   const usage = new Map();   // playerId -> [timestamps]
   const PER_MIN = +env.AI_RATE_PER_MIN || 8;
 
   async function call(p, messages) {
+    if (p.call) return p.call(messages);
     const res = await fetch(`${p.baseURL}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${p.key}` },

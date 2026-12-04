@@ -71,12 +71,13 @@ npm start
 |---|---|
 | `OPENAI_API_KEY` | OpenAI 的 Key |
 | `DASHSCOPE_API_KEY` | 通义千问（阿里云百炼）的 Key |
-| `AI_PROVIDER` | `openai` 或 `qwen`：两个都配置时主用哪个，失败时自动切换到另一个 |
-| `OPENAI_MODEL` / `QWEN_MODEL` | 模型，默认 `gpt-4o-mini` / `qwen-plus` |
+| `CLAUDE_API_KEY` | Claude（Anthropic）的 Key，也认 `ANTHROPIC_API_KEY` |
+| `AI_PROVIDER` | `openai`、`qwen` 或 `claude`：配置了多个时主用哪个，失败时自动切换到其余的 |
+| `OPENAI_MODEL` / `QWEN_MODEL` / `CLAUDE_MODEL` | 模型，默认 `gpt-4o-mini` / `qwen-plus` / `claude-haiku-5-5`（Claude 里最便宜的） |
 | `OPENAI_BASE_URL` / `QWEN_BASE_URL` | 接口地址；国际版千问用 `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` |
 | `AI_RATE_PER_MIN` | 每人每分钟上限，默认 8 |
 
-两个 Key 都不填时，「闲聊几句」选项会自动隐藏，其余功能不受影响。
+一个 Key 都不填时，「闲聊几句」选项会自动隐藏，其余功能不受影响。
 
 ## 目录
 ```
