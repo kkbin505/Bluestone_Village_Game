@@ -285,7 +285,23 @@ const HOUSE_STYLE = {
   school: { wall: '#e3dccb', roof: '#3d4a66', ridge: '#2b3550', wood: '#5f3a26' },
   home: { wall: '#cdbb9a', roof: '#5a5049', ridge: '#433b35', wood: '#6b4a2f' },
   home2: { wall: '#c9b597', roof: '#6b4a3a', ridge: '#4f3529', wood: '#5e3f28' },
+  arcade: { wall: '#dcc6a0', roof: '#7a2f2f', ridge: '#5a2020', wood: '#4a2a1a' },
 };
+
+function arcadeSprite() {
+  const [c, g] = mk(16, 30);
+  const P = painter(g);
+  P(1, 0, 14, 5, '#3a1f16'); P(2, 1, 12, 3, '#e8b84a'); P(3, 2, 10, 1, '#fff0b0');   // 灯箱招牌
+  P(1, 5, 14, 23, '#7a2f2f'); P(1, 5, 1, 23, '#9b4038'); P(14, 5, 1, 23, '#5a2020');   // 木机身
+  P(3, 7, 10, 8, '#1a1a24'); P(4, 8, 8, 6, '#2b4a7a');                                 // 屏幕
+  P(5, 9, 2, 2, '#f2d14b'); P(8, 11, 3, 1, '#8fd16a'); P(4, 12, 8, 1, '#5a8a3a');
+  P(2, 16, 12, 4, '#b8863a'); P(2, 16, 12, 1, '#d9a85a');                              // 操作台
+  P(4, 15, 1, 2, '#2a2a2a'); P(3, 14, 3, 1, '#c8362f');                                // 摇杆
+  P(9, 17, 2, 1, '#c8362f'); P(12, 17, 1, 1, '#2a6ac8');                               // 按键
+  P(4, 22, 8, 4, '#5a2020'); P(7, 23, 2, 1, '#d9b44a');                                // 投币口
+  P(1, 28, 14, 2, '#3a1f16');
+  return c;
+}
 
 function houseSprite(tw, th, style, sign) {
   const st = HOUSE_STYLE[style];
@@ -323,7 +339,7 @@ function houseSprite(tw, th, style, sign) {
     g.fillStyle = '#e6c35c'; g.font = 'bold 10px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(sign, cx, rb + 10);
   }
-  if (style === 'tea') for (const lx of [10, Wd - 16]) { P(lx + 2, rb, 1, 3, '#2a2a2a'); P(lx, rb + 3, 6, 8, '#c8362f'); P(lx + 1, rb + 5, 3, 4, '#f06a4f'); }
+  if (style === 'tea' || style === 'arcade') for (const lx of [10, Wd - 16]) { P(lx + 2, rb, 1, 3, '#2a2a2a'); P(lx, rb + 3, 6, 8, '#c8362f'); P(lx + 1, rb + 5, 3, 4, '#f06a4f'); }
   return c;
 }
 
@@ -342,6 +358,7 @@ export function objectSprite(o) {
       case 'well': s = wellSprite(); break;
       case 'pine': s = pineSprite(); break;
       case 'boat': s = boatSprite(); break;
+      case 'arcade': s = arcadeSprite(); break;
       case 'gate': s = gateSprite(); break;
       case 'rail': s = railSprite(o.tw); break;
       default: s = simple[o.kind];

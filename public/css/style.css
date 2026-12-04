@@ -146,3 +146,54 @@ table.inv td button { border: 1px solid var(--wood); background: var(--paper2); 
   #qrModal { position: static; background: none; }
   #qrModal .noprint { display: none; }
 }
+
+/* ================= 游艺坊 FC 游戏机 ================= */
+#arcade { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: radial-gradient(circle at 50% 30%, #3a2418, #120a08); color: var(--paper); padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ar-top { display: flex; align-items: center; gap: 6px; padding: 8px 10px; }
+.ar-title { flex: 1; min-width: 0; font-weight: bold; color: #f2d48a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar-top button { width: 38px; height: 38px; border-radius: 10px; border: 1px solid rgba(217, 180, 74, .5); background: rgba(255, 240, 210, .08); color: var(--paper); font-size: 17px; flex: none; }
+.ar-screen { flex: 1 1 auto; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 4px; }
+#arCv { image-rendering: pixelated; image-rendering: crisp-edges; background: #000; box-shadow: 0 0 0 4px #4a2a1a, 0 0 0 6px #d9b44a, 0 10px 40px rgba(0, 0, 0, .6); }
+#arMsg { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, .75); padding: 6px 14px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 90%; text-align: center; }
+#arMsg.show { opacity: 1; }
+#arLibPanel { position: absolute; inset: 8px; max-width: 560px; margin: auto; background: var(--paper); color: var(--ink); border: 3px solid var(--wood); outline: 2px solid var(--gold); outline-offset: -7px; border-radius: 12px; padding: 18px; overflow-y: auto; touch-action: pan-y; user-select: text; }
+#arLibPanel h3 { margin: 0 0 12px; color: var(--red); text-align: center; }
+#arLibPanel button { border: 2px solid var(--wood); background: var(--paper2); border-radius: 8px; padding: 8px 12px; font-size: 15px; color: var(--ink); }
+#arLibPanel .ar-pick { display: block; width: 100%; background: var(--red); color: #fff; font-size: 16px; padding: 12px; margin-bottom: 12px; }
+#arBack { display: block; width: 100%; margin-top: 10px; }
+.ar-rom { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid #e0cfa8; }
+.ar-rom span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-empty, .ar-note { font-size: 13px; color: #6a5a48; }
+.ar-keys { text-align: center; font-size: 12px; color: #c9b48c; padding: 6px 10px 12px; }
+
+/* 虚拟手柄：只在触屏设备显示 */
+.ar-pad { display: none; }
+body.touch .ar-keys { display: none; }
+body.touch .ar-pad { display: flex; align-items: center; justify-content: space-between; padding: 8px 18px 18px; gap: 10px; flex: none; }
+.ar-dpad { position: relative; width: 150px; height: 150px; border-radius: 50%; background: rgba(255, 240, 210, .08); border: 2px solid rgba(217, 180, 74, .35); touch-action: none; flex: none; }
+.ar-dpad::before, .ar-dpad::after { content: ''; position: absolute; background: #2a1c16; border: 2px solid #5a3a24; border-radius: 8px; }
+.ar-dpad::before { left: 50px; top: 12px; width: 46px; height: 122px; }
+.ar-dpad::after { top: 50px; left: 12px; height: 46px; width: 122px; }
+.ar-dpad i { position: absolute; z-index: 1; font-style: normal; font-size: 16px; color: #c9b48c; pointer-events: none; transition: color .05s; }
+.ar-dpad .u { left: 66px; top: 20px; } .ar-dpad .d { left: 66px; bottom: 20px; } .ar-dpad .l { left: 20px; top: 64px; } .ar-dpad .r { right: 20px; top: 64px; }
+.ar-dpad[data-dir~="UP"] .u, .ar-dpad[data-dir~="DOWN"] .d, .ar-dpad[data-dir~="LEFT"] .l, .ar-dpad[data-dir~="RIGHT"] .r { color: #ffe08a; text-shadow: 0 0 8px #ffb347; }
+.ar-mid { display: flex; gap: 10px; align-self: flex-end; margin-bottom: 8px; }
+.ar-mid button { border-radius: 14px; border: 1px solid rgba(217, 180, 74, .5); background: #2a1c16; color: #c9b48c; font-size: 11px; padding: 7px 10px; letter-spacing: 1px; }
+.ar-ab { position: relative; width: 160px; height: 130px; flex: none; }
+.ar-ab button { position: absolute; width: 68px; height: 68px; border-radius: 50%; border: 3px solid #5a1a14; background: radial-gradient(circle at 35% 30%, #e0584a, #a8281e); color: #fff3dc; font-size: 22px; font-weight: bold; box-shadow: 0 4px 0 #4a120d; }
+.ar-ab .b { left: 0; bottom: 6px; } .ar-ab .a { right: 0; top: 6px; }
+.ar-pad button.on { transform: translateY(3px); box-shadow: 0 1px 0 #4a120d; filter: brightness(1.2); }
+/* 横屏手机：手柄浮在画面两侧 */
+@media (orientation: landscape) and (max-height: 520px) {
+  body.touch .ar-pad { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 max(14px, env(safe-area-inset-left)) 12px; pointer-events: none; background: none; }
+  body.touch .ar-pad > * { pointer-events: auto; opacity: .85; }
+  body.touch .ar-top { position: absolute; top: 0; right: 0; left: 0; z-index: 2; background: linear-gradient(rgba(0,0,0,.5), transparent); }
+  body.touch .ar-screen { padding: 4px 0; }
+}
+body.arcading #toast { z-index: 60; }
+/* 竖屏手机：START/SELECT 单独一行，十字键和 AB 分居两侧 */
+@media (orientation: portrait) {
+  body.touch .ar-pad { flex-wrap: wrap; padding: 4px 14px 22px; row-gap: 4px; }
+  body.touch .ar-mid { order: -1; width: 100%; justify-content: center; align-self: auto; margin: 0 0 4px; }
+  .ar-ab { width: 150px; }
+}

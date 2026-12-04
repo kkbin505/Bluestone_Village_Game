@@ -48,6 +48,9 @@ app.get('/admin', (req, res) => res.sendFile(page('admin.html')));
 app.get('/denied', (req, res) => res.sendFile(page('denied.html')));
 
 app.use('/shared', express.static(path.join(ROOT, 'shared')));
+// 游艺坊用到的第三方库：FC 模拟器 JSNES（Apache-2.0）与解压 fflate（MIT）
+app.use('/vendor/jsnes', express.static(path.join(ROOT, 'node_modules/jsnes/dist')));
+app.use('/vendor/fflate', express.static(path.join(ROOT, 'node_modules/fflate/esm')));
 app.use(express.static(path.join(ROOT, 'public'), { index: false, extensions: [] }));
 
 // ---------- 玩家 API ----------
