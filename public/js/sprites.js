@@ -461,11 +461,13 @@ export function objectSprite(o) {
 }
 
 // ================= 角色 =================
-// dir: 0 下, 1 左, 2 右, 3 上；frame: 0 站, 1/2 迈步
+// dir: 0 下, 1 左, 2 右, 3 上；frame: 0 站, 1 迈一只脚, 2 两脚交错（身体最高）, 3 迈另一只脚
+// 脚落地的两帧整个上身下沉 1 像素，走起来才有一颠一颠的重心起伏
 function drawChar(g, ox, oy, L, dir, f, sit) {
   const P = painter(g, ox, oy);
   const dark = shade(L.robe, 0.78), hairD = shade(L.hair, 0.8);
-  const sy = sit ? 3 : 0;
+  const step = !sit && (f === 1 || f === 3);
+  const sy = sit ? 3 : step ? 1 : 0;
   const side = dir === 1;
 
   // 背后的长发/马尾（正面视角时在身体后面）
@@ -474,12 +476,20 @@ function drawChar(g, ox, oy, L, dir, f, sit) {
   // 腿
   if (!sit) {
     if (!side) {
-      const lf = f === 1 ? -1 : 0, rf = f === 2 ? -1 : 0;
-      P(5, 19 + lf, 2, 3, '#2b2b33'); P(9, 19 + rf, 2, 3, '#2b2b33');
-      P(4, 22 + lf, 3, 2, '#1e1a17'); P(9, 22 + rf, 3, 2, '#1e1a17');
+      // 正面/背面：抬起的那只脚缩到袍子下面，只露出一点鞋
+      const leg = (x, shoeX, up) => {
+        if (up) { P(x, 20, 2, 2, '#1e1a17'); return; }
+        P(x, 19, 2, 3, '#2b2b33'); P(shoeX, 22, 3, 2, '#1e1a17');
+      };
+      leg(5, 4, f === 1); leg(9, 9, f === 3);
     } else {
-      const legs = f === 0 ? [[7, 0]] : f === 1 ? [[4, 0], [9, 0]] : [[5, 0], [8, 0]];
-      for (const [lx] of legs) { P(lx, 19, 2, 3, '#2b2b33'); P(lx - 1, 22, 3, 2, '#1e1a17'); }
+      // 侧面：远侧的腿画暗一点，两条腿一前一后交替，中间一帧并拢
+      const near = (lx) => { P(lx, 19, 2, 3, '#2b2b33'); P(lx - 1, 22, 3, 2, '#1e1a17'); };
+      const far = (lx) => { P(lx, 19, 2, 3, '#1c1c23'); P(lx - 1, 22, 3, 2, '#120f0d'); };
+      if (f === 1) { far(10); near(4); }
+      else if (f === 3) { near(10); far(4); }
+      else if (f === 2) { P(8, 19, 2, 2, '#1c1c23'); P(8, 21, 3, 1, '#120f0d'); near(7); }
+      else near(7);
     }
   } else {
     if (!side) P(4, 20, 8, 2, dark); else P(2, 20, 8, 2, dark);
@@ -491,14 +501,14 @@ function drawChar(g, ox, oy, L, dir, f, sit) {
     P(11, 10 + sy, 1, 10 - sy, dark); P(3, 19, 10, 1, dark);
     if (dir === 0) { P(7, 10 + sy, 2, 4, L.robe2); P(6, 10 + sy, 1, 2, L.robe2); P(9, 10 + sy, 1, 2, L.robe2); }
     P(4, 14 + sy, 8, 1, L.belt);
-    const la = f === 1 ? 1 : 0, ra = f === 2 ? 1 : 0;
+    const la = f === 1 ? 1 : f === 3 ? -1 : 0, ra = -la;   // 手臂和腿反着摆
     P(2, 11 + sy + la, 2, 6, dark); P(12, 11 + sy + ra, 2, 6, dark);
     if (dir === 0) { P(2, 17 + sy + la, 2, 1, L.skin); P(12, 17 + sy + ra, 2, 1, L.skin); }
   } else {
     P(5, 10 + sy, 6, 10 - sy, L.robe); P(4, 16 + sy, 8, 4 - sy, L.robe); P(4, 19, 8, 1, dark);
     P(5, 10 + sy, 2, 3, L.robe2);
     P(5, 14 + sy, 6, 1, L.belt);
-    const sw = f === 1 ? -1 : f === 2 ? 1 : 0;
+    const sw = f === 1 ? 2 : f === 3 ? -2 : 0;
     P(7 + sw, 11 + sy, 2, 6, dark); P(7 + sw, 17 + sy, 2, 1, L.skin);
   }
 
@@ -543,7 +553,7 @@ function drawChar(g, ox, oy, L, dir, f, sit) {
   else if (L.acc === 'gourd' && dir !== 3) { P(side ? 9 : 3, 14 + hy, 2, 2, '#d9a441'); P(side ? 9 : 3, 16 + hy, 3, 3, '#c79a3c'); }
 }
 
-// 4 行行走（下/左/右/上 × 3 帧）+ 第 5 行坐姿（4 方向）
+// 4 行行走（下/左/右/上 × 4 帧）+ 第 5 行坐姿（4 方向）
 const sheetCache = new Map();
 export function charSheet(look) {
   const key = JSON.stringify(look);
@@ -551,16 +561,14 @@ export function charSheet(look) {
   const [c, g] = mk(FW * 4, FH * 5);
   const [tmp, tg] = mk(FW, FH);
   for (let d = 0; d < 4; d++) {
-    for (let f = 0; f < 4; f++) {
-      const sit = f === 3;
-      if (sit) { /* 坐姿放第 5 行 */ }
+    for (let f = 0; f < 5; f++) {
+      const sit = f === 4;
       const row = sit ? 4 : d, col = sit ? d : f;
-      if (!sit && f > 2) continue;
       if (d === 2) {
         tg.clearRect(0, 0, FW, FH);
-        drawChar(tg, 0, 0, look, 1, f % 3, sit);
+        drawChar(tg, 0, 0, look, 1, sit ? 0 : f, sit);
         g.save(); g.translate(col * FW + FW, row * FH); g.scale(-1, 1); g.drawImage(tmp, 0, 0); g.restore();
-      } else drawChar(g, col * FW, row * FH, look, d, f % 3, sit);
+      } else drawChar(g, col * FW, row * FH, look, d, sit ? 0 : f, sit);
     }
   }
   sheetCache.set(key, c);

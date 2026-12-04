@@ -83,6 +83,7 @@ function onMsg(m) {
       for (const [id, x, y, dir, mv] of m.ps) {
         const p = S.others.get(id);
         if (!p) continue;
+        p.fx = p.x; p.fy = p.y; p.t0 = performance.now();
         p.tx = x; p.ty = y; p.dir = dir; p.moving = !!mv;
       }
       break;
@@ -109,7 +110,7 @@ function onMsg(m) {
       if (p.seat) S.seats.delete(p.seat);
       p.seat = m.seat;
       if (m.seat) S.seats.set(m.seat, m.id);
-      p.x = p.tx = m.x; p.y = p.ty = m.y; p.dir = m.dir; p.moving = false;
+      p.x = p.tx = m.x; p.y = p.ty = m.y; p.dir = m.dir; p.moving = false; p.t0 = 0; p.vx = p.vy = 0;
       ui.refreshGame();
       if (p === S.me && m.seat && seatById[m.seat]?.view) vista.open();
       if (p === S.me && !m.seat) vista.close();
@@ -264,15 +265,31 @@ function frame(now) {
 function update(dt, now) {
   const me = S.me;
   const [vx, vy] = ui.busy() || vista.isOpen() || arcade.isOpen() || guide.mapOpen() ? [0, 0] : input.vector();
-  const moving = !!(vx || vy);
-  if (moving && me.seat) standUp();
+  const want = !!(vx || vy);
+  if (want && me.seat) standUp();
   if (!me.seat) {
+    // 起步和停步都有一小段缓冲，不是一下子全速、一下子定住
+    const a = Math.min(1, dt * (want ? 16 : 24));
+    me.vx = (me.vx || 0) + (vx * SPEED - (me.vx || 0)) * a;
+    me.vy = (me.vy || 0) + (vy * SPEED - (me.vy || 0)) * a;
+    if (!want && Math.hypot(me.vx, me.vy) < 8) me.vx = me.vy = 0;
+    const moving = !!(me.vx || me.vy);
+    let moved = 0;
     if (moving) {
-      const nx = me.x + vx * SPEED * dt, ny = me.y + vy * SPEED * dt;
+      const ox = me.x, oy = me.y;
+      const nx = me.x + me.vx * dt, ny = me.y + me.vy * dt;
       if (!isBlocked(nx, me.y)) me.x = nx;
       if (!isBlocked(me.x, ny)) me.y = ny;
-      me.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 1 : 2) : (vy < 0 ? 3 : 0);
+      moved = Math.hypot(me.x - ox, me.y - oy);
+      if (want) {
+        // 斜着走时偏向当前朝向，免得左右和上下来回抖
+        const horiz = me.dir === 1 || me.dir === 2;
+        const h = Math.abs(vx) * (horiz ? 1.3 : 1) > Math.abs(vy) * (horiz ? 1 : 1.3);
+        me.dir = h ? (vx < 0 ? 1 : 2) : (vy < 0 ? 3 : 0);
+      }
     }
+    me.walking = moved > 0.01;
+    me.step = me.walking ? (me.step || 0) + moved : 0;
     me.moving = moving;
     if ((moving && now - lastSend > 100) || moving !== sentMoving) {
       send({ t: 'move', x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, dir: me.dir, moving });
@@ -280,10 +297,16 @@ function update(dt, now) {
     }
   }
   // 远端玩家平滑插值
-  const k = Math.min(1, dt * 12);
+  // 每 100ms 收到一次位置：从当前位置匀速走到新位置，而不是先快后慢地一顿一顿
   for (const p of S.others.values()) {
-    if (Math.hypot(p.tx - p.x, p.ty - p.y) > 120) { p.x = p.tx; p.y = p.ty; }
-    p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k;
+    const ox = p.x, oy = p.y;
+    const k = Math.min(1, (now - (p.t0 || 0)) / 115);
+    if (k >= 1 || Math.hypot(p.tx - p.x, p.ty - p.y) > 120) { p.x = p.tx; p.y = p.ty; }
+    else { p.x = p.fx + (p.tx - p.fx) * k; p.y = p.fy + (p.ty - p.fy) * k; }
+    const moved = Math.hypot(p.x - ox, p.y - oy);
+    if (moved > 0.01 && moved < 40) { p.lastMove = now; p.step = (p.step || 0) + moved; }
+    p.walking = now - (p.lastMove || -1e9) < 150;
+    if (!p.walking) p.step = 0;
   }
   // NPC
   const serverNow = Date.now() + S.timeOffset;
