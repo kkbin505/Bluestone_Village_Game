@@ -68,3 +68,6 @@ deploy/   Dockerfile · docker-compose.yml · Caddyfile
 - **改对话 / 加 NPC**：编辑 `shared/npcs.js`。新增的剧情标记要加进 `FLAGS` 白名单。
 - **改地图**：编辑 `shared/map.js` 里的 `build()`，房子、树、长椅都是一行代码。
 - 调试：网址加 `?night` 或 `?day` 可以强制夜晚或白天。
+
+## 许可证
+[MIT](LICENSE)
