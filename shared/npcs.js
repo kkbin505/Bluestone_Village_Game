@@ -115,10 +115,10 @@ export const NPCS = [
     id: 'dog', name: '黄豆', title: '柯基', kind: 'dog', x: 30 * TILE, y: 21 * TILE, dir: 1,
     entry: [{ go: 'start' }],
     nodes: {
-      start: { say: ['（一只圆滚滚的柯基颠颠地跑过来。它没有尾巴，开心的时候只好扭屁股。）', '它叫黄豆，是全村一起养的狗，整天在广场上跑来跑去。'], opts: [{ text: '摸摸它', go: 'pet', fx: 'bark' }, { text: '扔个小石子', go: 'fetch', fx: 'bark' }, { text: '离开', end: true }] },
+      start: { say: ['（一只圆滚滚的柯基颠颠地跑过来。它没有尾巴，开心的时候只好扭屁股。）', '它叫黄豆，是全村一起养的狗，整天在广场上跑来跑去。'], opts: [{ text: '摸摸它', go: 'pet', fx: 'bark' }, { text: '扔个小肉干', go: 'fetch', fx: 'bark' }, { text: '离开', end: true }] },
       pet: { say: ['汪！汪！（黄豆一骨碌翻过身，露出了肚皮）'], opts: [{ text: '揉揉肚子', go: 'belly' }, { text: '离开', end: true }] },
       belly: { say: ['（黄豆眯着眼睛，短腿在空中乱蹬，看起来幸福极了）'], opts: [{ text: '……', end: true }] },
-      fetch: { say: ['（黄豆冲出去，迈着小短腿追了半天，叼回来的却是一片树叶。）', '汪！（它一脸骄傲。）'], opts: [{ text: '好狗狗', end: true }] },
+      fetch: { say: ['（小肉干还在半空，黄豆就蹦起来一口接住，吧唧吧唧几下就没了。）', '汪！汪！（它端端正正坐好，眼巴巴地看着你的手，圆屁股扭个不停。）'], opts: [{ text: '没有啦，下次再给你', end: true }] },
     },
   },
   {
