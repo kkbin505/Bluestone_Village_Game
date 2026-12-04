@@ -169,6 +169,12 @@ export function createRenderer(canvas) {
     const serverNow = Date.now() + S.timeOffset;
     const F = S.farm;
     if (F) drawFarmGround(F, serverNow);
+    // 指路：地上一串往前流动的金色光点
+    if (S.nav) S.nav.path.forEach(([px, py], i) => {
+      const k = (i - t / 160) % 4, a = 0.35 + 0.65 * (((k % 4) + 4) % 4 < 1 ? 1 : 0.25);
+      ctx.fillStyle = `rgba(255,214,90,${a})`;
+      ctx.fillRect(px - 1, py - 2, 2, 4); ctx.fillRect(px - 2, py - 1, 4, 2);
+    });
 
     // 收集可见对象
     const x0 = cam.x - 64, x1 = cam.x + vw + 64, y0 = cam.y - 16, y1 = cam.y + vh + 100;
@@ -292,6 +298,23 @@ export function createRenderer(canvas) {
         ctx.globalAlpha = 1;
       }
     }
+    // 指路：玩家身边的箭头 + 目的地上方的标记
+    if (S.nav) {
+      const nv = S.nav, aim = nv.path[Math.min(2, nv.path.length - 1)] || [nv.x, nv.y];
+      const ang = Math.atan2(aim[1] - (me.y - 4), aim[0] - me.x);
+      const [cx, cy] = toScreen(me.x + Math.cos(ang) * 20, me.y - 6 + Math.sin(ang) * 20);
+      const r = 7 * dpr + Math.sin(now / 180) * dpr;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
+      ctx.fillStyle = '#ffd65a'; ctx.strokeStyle = 'rgba(60,40,10,.8)'; ctx.lineWidth = 1.5 * dpr;
+      ctx.beginPath(); ctx.moveTo(r, 0); ctx.lineTo(-r * 0.7, -r * 0.75); ctx.lineTo(-r * 0.3, 0); ctx.lineTo(-r * 0.7, r * 0.75); ctx.closePath();
+      ctx.fill(); ctx.stroke(); ctx.restore();
+      const [dx, dy] = toScreen(nv.x, nv.y - 30);
+      if (dx > 0 && dy > 0 && dx < canvas.width && dy < canvas.height) {
+        const bob = Math.sin(now / 200) * 3 * dpr;
+        ctx.font = `${Math.round(20 * dpr)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText('📍', dx, dy + bob);
+      }
+    }
     // 交互提示标记
     if (S.target) {
       const [sx, sy] = toScreen(S.target.x, S.target.y - ({ seat: 14, plot: 6 }[S.target.kind] ?? 30));
@@ -303,5 +326,5 @@ export function createRenderer(canvas) {
     }
   }
 
-  return { draw, toWorld, get scale() { return scale; } };
+  return { draw, toWorld, groundCanvas: ground[0], get scale() { return scale; } };
 }

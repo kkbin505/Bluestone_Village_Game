@@ -2,7 +2,7 @@
 import { SPOTS, KID_PATH, TILE, mulberry } from './map.js';
 
 // 可由客户端设置的剧情标记（服务端白名单）
-export const FLAGS = ['book_taken', 'book_delivered', 'book_done', 'cat_quest', 'cat_found', 'cat_done', 'riddle1', 'riddle2'];
+export const FLAGS = ['book_taken', 'book_delivered', 'book_done', 'cat_quest', 'cat_found', 'cat_done', 'riddle1', 'riddle2', 'guide_done'];
 
 export const WORLD_LORE = '青石村是一座依山傍海的古风小村，村中有老槐树广场、古井、茶馆、药铺、私塾、河东竹林和荷塘，村口立着牌坊；出村往南是海，有沙滩、栈桥和能看落日的观日崖。村民淳朴好客，这里没有打打杀杀，大家喝茶聊天、互帮互助。村西有一片菜园，村民各自种几畦菜，菜种下三天就熟，每天下午五点竹管会自动给整片菜园浇水。';
 

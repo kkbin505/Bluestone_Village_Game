@@ -9,6 +9,7 @@ import { createUI } from './ui.js';
 import { createVista } from './vista.js';
 import { unlockAudio, playBark } from './audio.js';
 import { createArcade } from './arcade.js';
+import { createGuide } from './guide.js';
 
 const $ = (id) => document.getElementById(id);
 const SPEED = 64;
@@ -28,7 +29,8 @@ const send = net.send;
 const ui = createUI({ S, send, onFx: (fx) => { if (fx === 'bark') dogBark(); } });
 const vista = createVista($('vistaCv'), S);
 const arcade = createArcade({ send, toast: ui.toast });
-const input = createInput({ onAction: interact, onChat: () => ui.openChat(), onEscape: (typing) => { ui.closeAll(); if (!typing) leaveVista(); } });
+const guide = createGuide({ S, send, toast: ui.toast, groundCanvas: renderer.groundCanvas, isBusy: () => arcade.isOpen() || vista.isOpen() });
+const input = createInput({ onAction: interact, onChat: () => ui.openChat(), onEscape: (typing) => { ui.closeAll(); guide.closeMap(); if (!typing) leaveVista(); } });
 addEventListener('pointerdown', unlockAudio);
 addEventListener('keydown', unlockAudio);
 if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) document.body.classList.add('touch');
@@ -60,6 +62,7 @@ function onMsg(m) {
         started = true;
         ui.log([[`欢迎来到青石村，${S.me.name}！走近村民按「交互」可以对话，点别人可以打招呼。`]], 'sys');
         requestAnimationFrame(frame);
+        guide.start();
       }
       break;
     }
@@ -98,6 +101,7 @@ function onMsg(m) {
     }
     case 'emote':
       S.emoteFx.set(m.id, { e: m.e, start: performance.now(), until: performance.now() + 2500 });
+      if (m.id === S.me.id) guide.event('emote');
       break;
     case 'seat': {
       const p = m.id === S.me.id ? S.me : S.others.get(m.id);
@@ -193,7 +197,7 @@ function leaveVista() {
 }
 
 function interact() {
-  if (!S.me || arcade.isOpen()) return;
+  if (!S.me || arcade.isOpen() || guide.mapOpen()) return;
   if (ui.dialogOpen()) return ui.advance();
   if (vista.isOpen()) return leaveVista();
   if (S.me.seat) return standUp();
@@ -259,7 +263,7 @@ function frame(now) {
 
 function update(dt, now) {
   const me = S.me;
-  const [vx, vy] = ui.busy() || vista.isOpen() || arcade.isOpen() ? [0, 0] : input.vector();
+  const [vx, vy] = ui.busy() || vista.isOpen() || arcade.isOpen() || guide.mapOpen() ? [0, 0] : input.vector();
   const moving = !!(vx || vy);
   if (moving && me.seat) standUp();
   if (!me.seat) {
@@ -310,6 +314,9 @@ function update(dt, now) {
       } else if (d > 60) dogNear.delete(p.id);
     }
   }
+
+  if (ui.dialogOpen()) guide.event('talk');
+  guide.update(now);
 
   // 交互目标
   S.target = ui.dialogOpen() ? null : findTarget();
