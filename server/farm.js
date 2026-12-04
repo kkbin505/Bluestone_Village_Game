@@ -2,6 +2,7 @@
 import { plotById } from '../shared/map.js';
 import { CROPS, MAX_PLOTS, DEFAULT_GROW_MS, DEFAULT_WATER_HOUR, dayKey, bjHour, isRipe, yieldOf, canHarvest, othersMayPickAt, fmtDur } from '../shared/farm.js';
 import { data, save } from './db.js';
+import { HARVEST_PAY, money } from '../shared/shop.js';
 
 // 测试用：FARM_GROW_MINUTES=3 让菜 3 分钟就熟；FARM_WATER_HOUR 改自动浇水的钟点
 const GROW = Number(process.env.FARM_GROW_MINUTES) > 0 ? Number(process.env.FARM_GROW_MINUTES) * 60000 : DEFAULT_GROW_MS;
@@ -60,12 +61,14 @@ export function createFarm({ broadcast, profileMsg, getConn }) {
         const n = yieldOf(p);
         me.harvest ||= {};
         me.harvest[p.crop] = (me.harvest[p.crop] || 0) + n;
+        me.coins = (me.coins || 0) + HARVEST_PAY;
+        c.send({ t: 'coins', coins: me.coins, gained: HARVEST_PAY, why: 'harvest' });
         delete F.plots[spot.id];
         save();
         update(spot.id, 'harvest', me.id);
         broadcast(profileMsg(me));
         const c2 = CROPS[p.crop];
-        c.send({ t: 'sys', text: `🧺 收获了 ${n} ${c2.unit}${c2.name}！` });
+        c.send({ t: 'sys', text: `🧺 收获了 ${n} ${c2.unit}${c2.name}！还得了 ${money(HARVEST_PAY)}` });
         const whose = p.owner === me.id ? '' : `（${p.ownerName} 种的）`;
         broadcast({ t: 'farm_log', text: `🧺 ${me.name} 收了 ${n} ${c2.unit}${c2.name}${whose}` });
         if (p.owner !== me.id) getConn(p.owner)?.send({ t: 'sys', text: `🧺 你的${c2.name}熟透了没人摘，${me.name} 帮你收了` });

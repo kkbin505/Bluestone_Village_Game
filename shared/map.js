@@ -33,6 +33,7 @@ export const map = build();
 export const SEATS = map.seats;
 export const seatById = Object.fromEntries(map.seats.map((s) => [s.id, s]));
 export const plotById = Object.fromEntries(map.farm.map((p) => [p.id, p]));
+export const fishById = Object.fromEntries(map.fishing.map((f) => [f.id, f]));
 
 function build() {
   const ground = [], solid = [], used = [];
@@ -41,7 +42,7 @@ function build() {
     solid.push(new Array(W).fill(false));
     used.push(new Array(W).fill(false));
   }
-  const objects = [], decor = [], seats = [], examines = [], lights = [], arcades = [], farm = [];
+  const objects = [], decor = [], seats = [], examines = [], lights = [], arcades = [], farm = [], fishing = [];
   const inb = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
   const each = (x0, y0, x1, y1, fn) => {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inb(x, y)) fn(x, y);
@@ -150,6 +151,25 @@ function build() {
   lantern(27, 38); lantern(32, 38);
   obj('stool', 34, 37, 1, 1, {}, false);
 
+  // —— 鱼塘：村子西南角，汉堡铺西边。南岸有一条小木栈道伸进塘里 ——
+  for (const [y, x0, x1] of [[45, 6, 13], [46, 4, 15], [47, 4, 15], [48, 4, 15], [49, 6, 13]]) {
+    for (let x = x0; x <= x1; x++) { ground[y][x] = GR.WATER; solid[y][x] = true; used[y][x] = true; }
+  }
+  each(9, 48, 9, 49, (x, y) => { ground[y][x] = GR.BRIDGE; solid[y][x] = false; });
+  // 钓鱼位：人站的地方 (x, y)，浮漂落在 (bx, by)，钓鱼时面朝 dir
+  const fishSpot = (id, tx, ty, bx, by, dir) => {
+    fishing.push({ id, x: tx * TILE + 8, y: ty * TILE + 10, bx: bx * TILE, by: by * TILE, dir });
+    reserve(tx, ty, tx, ty);
+  };
+  fishSpot('f1', 9, 48, 9.5, 45.5, 3);   // 栈道尽头
+  fishSpot('f2', 3, 47, 5.6, 47.4, 2);   // 西岸
+  fishSpot('f3', 16, 47, 14.4, 47.4, 1); // 东岸
+  fishSpot('f4', 12, 50, 12.5, 48.6, 3); // 南岸
+  reserve(9, 50, 9, 50);
+  obj('signboard', 16, 49);
+  examines.push({ id: 'pond2', x: 16 * TILE + 8, y: 50 * TILE + 2, name: '鱼塘', lines: ['木牌上写着：「鱼塘。钓上来的鱼，汉堡铺王大勺按价收。」', '站在岸边或栈道尽头按「钓鱼」抛竿。浮漂一沉、头顶冒出 ❗，赶紧收竿！', '小鲫鱼 1 金穗，鲤鱼、草鱼 2 金穗，锦鲤 8 金穗。偶尔也会钓上一只破草鞋……'] });
+  bench(18, 46, 'p');
+
   // —— 海岸（村子南边）：西边是观日崖，中间是沙滩和栈桥 ——
   for (let x = 0; x < W; x++) {
     const sy = shoreY(x);
@@ -219,7 +239,7 @@ function build() {
     else if (r < 0.17 && !used[y][x]) decor.push({ kind: 'flower', tx: x, ty: y, c: Math.floor(rnd() * 4) });
   }
 
-  return { ground, solid, objects, decor, seats, examines, lights, arcades, farm };
+  return { ground, solid, objects, decor, seats, examines, lights, arcades, farm, fishing };
 }
 
 // 脚底碰撞盒（px, py 为脚底中心）

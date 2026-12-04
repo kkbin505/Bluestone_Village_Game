@@ -226,8 +226,35 @@ function wellSprite() {
   return c;
 }
 
+// 草药：12×12，长在草地上
+const herbCache = {};
+export function herbSprite(kind) {
+  if (herbCache[kind]) return herbCache[kind];
+  const [c, g] = mk(12, 12);
+  const P = painter(g);
+  if (kind === 'lingzhi') {
+    P(5, 7, 2, 5, '#e8d9b8');
+    P(2, 4, 8, 3, '#8a3a1e'); P(1, 5, 10, 2, '#a8482a'); P(3, 3, 6, 1, '#c46a3e'); P(3, 5, 2, 1, '#e08a5a');
+  } else {
+    const leaf = { mint: '#4fb84f', moxa: '#8aa87a', honeysuckle: '#3f8f3f' }[kind] || '#4fb84f';
+    const dark = shade(leaf, 0.7);
+    P(5, 4, 1, 8, dark);
+    P(2, 6, 3, 2, leaf); P(7, 5, 3, 2, leaf); P(3, 9, 2, 2, leaf); P(7, 8, 3, 2, leaf); P(4, 2, 3, 3, leaf);
+    P(2, 7, 2, 1, dark); P(8, 6, 2, 1, dark);
+    if (kind === 'honeysuckle') { P(3, 1, 2, 2, '#fff6c8'); P(7, 3, 2, 2, '#f5c84a'); P(1, 5, 1, 1, '#fff6c8'); }
+    if (kind === 'moxa') { P(4, 1, 1, 1, '#c8d8c0'); P(8, 4, 1, 1, '#c8d8c0'); }
+  }
+  return (herbCache[kind] = c);
+}
+
 function simpleSprites() {
   const s = {};
+  {
+    // 木牌
+    const [c2, g2] = mk(16, 20); const P2 = painter(g2);
+    P2(7, 8, 2, 12, '#5a3a1e'); P2(1, 1, 14, 9, '#5a3a1e'); P2(2, 2, 12, 7, '#b9844f'); P2(3, 4, 6, 1, '#5a3a1e'); P2(3, 6, 9, 1, '#5a3a1e');
+    s.signboard = c2;
+  }
   let [c, g] = mk(32, 14); let P = painter(g);
   P(3, 9, 2, 5, '#5a3a1e'); P(27, 9, 2, 5, '#5a3a1e'); P(1, 6, 30, 3, '#9b6b3d'); P(1, 6, 30, 1, '#b9844f'); P(1, 9, 30, 1, '#6b4a2a');
   s.bench = c;

@@ -25,7 +25,7 @@ export function createShop({ broadcast, sendProfile }) {
   function handle(c, m) {
     const npc = npcById.burger;
     const p = c.p;
-    const reply = (ok, text, extra) => c.send({ t: 'shop', act: m.act, ok, text, coins: p.coins || 0, ...extra });
+    const reply = (ok, text, extra) => c.send({ t: 'shop', npc: 'burger', act: m.act, ok, text, coins: p.coins || 0, ...extra });
     if (Math.hypot(npc.x - c.x, npc.y - c.y) > SHOP_REACH) return reply(false, '（离柜台太远了，走近一点吧）');
     p.coins ||= 0;
     if (m.act === 'burger') {

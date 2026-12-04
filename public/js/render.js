@@ -1,7 +1,7 @@
 // 渲染：地面 → 按 y 排序的物件与角色 → 夜色与灯光 → 名字、气泡（屏幕空间）
-import { TILE, W, H, map } from '/shared/map.js';
+import { TILE, W, H, map, fishById } from '/shared/map.js';
 import { charById } from '/shared/characters.js';
-import { buildGround, objectSprite, charSheet, catSprite, dogSprite, DOG_W, DOG_H, FW, FH, bedSprite, cropSprite } from './sprites.js';
+import { buildGround, objectSprite, charSheet, catSprite, dogSprite, DOG_W, DOG_H, FW, FH, bedSprite, cropSprite, herbSprite } from './sprites.js';
 import { stage, dayKey } from '/shared/farm.js';
 
 function wrap(ctx, text, maxW) {
@@ -195,10 +195,18 @@ export function createRenderer(canvas) {
       const pl = F.plots[spot.id];
       if (pl) list.push({ y: (spot.ty + 1) * TILE - 0.5, plant: cropSprite(pl.crop, stage(pl, serverNow, F.grow)), spot });
     }
+    for (const [id, h] of Object.entries(S.herbs || {})) list.push({ y: h.ty * TILE + 13, herb: h, id });
     list.sort((a, b) => a.y - b.y);
 
     for (const e of list) {
       if (e.plant) ctx.drawImage(e.plant, e.spot.tx * TILE, (e.spot.ty + 1) * TILE - 20);
+      else if (e.herb) {
+        const h = e.herb, hx = h.tx * TILE + 2, hy = h.ty * TILE + 3;
+        ctx.drawImage(herbSprite(h.kind), hx, hy);
+        // 一闪一闪的小光点，远远就能看见
+        const k = ((t / 90 + h.tx * 7 + h.ty * 3) % 24);
+        if (k < 8) { ctx.fillStyle = `rgba(255,250,200,${1 - k / 8})`; ctx.fillRect(hx + 9, hy - 2, 1, 3); ctx.fillRect(hx + 8, hy - 1, 3, 1); }
+      }
       else if (e.o) {
         const img = objectSprite(e.o);
         const dx = e.o.tx * TILE + Math.floor((e.o.tw * TILE - img.width) / 2);
@@ -224,6 +232,29 @@ export function createRenderer(canvas) {
     }
 
     if (F) drawFarmWater(F, serverNow, t, S.farmFx);
+
+    // 钓鱼：鱼竿、鱼线和浮漂（自己和别人）
+    const anglers = [];
+    if (S.fishing) anglers.push([me, S.fishing.spot, S.fishing.bite]);
+    for (const [id, sid] of S.fishers || []) { const p = S.others.get(id); if (p && fishById[sid]) anglers.push([p, fishById[sid], 0]); }
+    for (const [p, spot, bite] of anglers) {
+      const [dx, dy] = [[0, 1], [-1, 0], [1, 0], [0, -1]][spot.dir];
+      const hx = p.x + dx * 4, hy = p.y - 10;
+      const tipX = p.x + dx * 13, tipY = p.y - 20 + dy * 4;
+      const biting = bite && t - bite < 1600;
+      const bobY = spot.by + (biting ? 2 + Math.sin(t / 40) : Math.sin(t / 380 + p.x) * 0.8);
+      ctx.strokeStyle = '#4a2f1a'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tipX, tipY); ctx.stroke();
+      ctx.strokeStyle = 'rgba(240,240,240,.7)'; ctx.lineWidth = 0.5;
+      ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.quadraticCurveTo((tipX + spot.bx) / 2, Math.max(tipY, bobY) + 6, spot.bx, bobY - 1); ctx.stroke();
+      ctx.fillStyle = '#d8382a'; ctx.fillRect(spot.bx - 1, bobY - 3, 3, 2);
+      ctx.fillStyle = '#fff'; ctx.fillRect(spot.bx - 1, bobY - 1, 3, 1);
+      if (biting) { // 水花一圈圈散开
+        const r = ((t - bite) % 500) / 500 * 7 + 2;
+        ctx.strokeStyle = `rgba(255,255,255,${0.8 - r / 12})`; ctx.lineWidth = 0.7;
+        ctx.beginPath(); ctx.ellipse(spot.bx + 0.5, spot.by, r, r * 0.45, 0, 0, 7); ctx.stroke();
+      }
+    }
 
     // 越靠近海边，画面越染上金色的黄昏光
     ctx.setTransform(1, 0, 0, 1, 0, 0);
