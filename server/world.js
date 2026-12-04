@@ -8,6 +8,7 @@ import { createMinigames } from './minigame.js';
 import { createFarm } from './farm.js';
 import { createChatLog } from './chatlog.js';
 import { createShop } from './shop.js';
+import { createForage } from './forage.js';
 
 export const EMOTES = ['👋', '🙏', '😄', '❤️', '😳', '💢', '❓', '🎵', '🍵', '💤'];
 const NEAR = 15 * TILE;
@@ -19,12 +20,12 @@ export function createWorld(server, { ai }) {
   const online = new Map();    // playerId -> conn
   const seatOwner = new Map(); // seatId -> playerId
 
-  const pub = (c) => ({ id: c.p.id, name: c.p.name, charId: c.p.charId, sign: c.p.sign, stats: c.p.stats, harvest: c.p.harvest, burgers: c.p.burgers, x: c.x, y: c.y, dir: c.dir, moving: c.moving, seat: c.seat, status: c.status });
+  const pub = (c) => ({ id: c.p.id, name: c.p.name, charId: c.p.charId, sign: c.p.sign, stats: c.p.stats, harvest: c.p.harvest, burgers: c.p.burgers, caught: c.p.caught, x: c.x, y: c.y, dir: c.dir, moving: c.moving, seat: c.seat, status: c.status });
   const broadcast = (msg, except) => {
     const s = JSON.stringify(msg);
     for (const c of online.values()) if (c !== except && c.ws.readyState === 1) c.ws.send(s);
   };
-  const profileMsg = (p) => ({ t: 'profile', id: p.id, sign: p.sign, stats: p.stats, harvest: p.harvest, burgers: p.burgers });
+  const profileMsg = (p) => ({ t: 'profile', id: p.id, sign: p.sign, stats: p.stats, harvest: p.harvest, burgers: p.burgers, caught: p.caught });
   const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) <= NEAR;
 
   const games = createMinigames({
@@ -48,6 +49,8 @@ export function createWorld(server, { ai }) {
   });
 
   const farm = createFarm({ broadcast, profileMsg, getConn: (id) => online.get(id) });
+  const forage = createForage({ broadcast });
+  const sendProfileLater = (c) => broadcast(profileMsg(c.p));
   const shop = createShop({ broadcast, sendProfile: (c) => broadcast(profileMsg(c.p)) });
   const chatlog = createChatLog();
 
@@ -87,8 +90,9 @@ export function createWorld(server, { ai }) {
 
     c.send({
       t: 'welcome', time: Date.now(), ai: ai.enabled, emotes: EMOTES,
-      farm: farm.snapshot(),
-      you: { id: p.id, name: p.name, charId: p.charId, sign: p.sign, stats: p.stats, harvest: p.harvest, burgers: p.burgers, coins: p.coins || 0, flags: p.flags || {}, x, y, dir: c.dir },
+      farm: farm.snapshot(), herbs: forage.snapshot(),
+      fishing: [...online.values()].filter((o) => o.fish).map((o) => [o.p.id, o.fish.spot.id]),
+      you: { id: p.id, name: p.name, charId: p.charId, sign: p.sign, stats: p.stats, harvest: p.harvest, burgers: p.burgers, caught: p.caught, coins: p.coins || 0, bag: p.bag || {}, flags: p.flags || {}, x, y, dir: c.dir },
       players: [...online.values()].filter((o) => o !== c).map(pub),
     });
     shop.daily(c);
@@ -111,6 +115,7 @@ export function createWorld(server, { ai }) {
 
   function cleanup(c, announce) {
     freeSeat(c);
+    forage.cancel(c);
     Object.assign(c.p, { x: Math.round(c.x), y: Math.round(c.y), dir: c.dir, lastSeen: Date.now() });
     save();
     if (online.get(c.p.id) === c) online.delete(c.p.id);
@@ -134,6 +139,7 @@ export function createWorld(server, { ai }) {
         c.dir = [0, 1, 2, 3].includes(m.dir) ? m.dir : c.dir;
         c.moving = !!m.moving;
         c.dirty = true;
+        forage.onMove(c);
         return;
       }
       case 'chat': {
@@ -210,8 +216,14 @@ export function createWorld(server, { ai }) {
         return;
       }
       case 'shop':
-        if (c.seat || m.act !== 'burger') return;
-        return shop.handle(c, m);
+        if (c.seat) return;
+        if (m.act === 'burger') return shop.handle(c, m);
+        if (m.act === 'sell_herbs' || m.act === 'sell_fish') return forage.sell(c, m);
+        return;
+      case 'herb_pick': if (!c.seat) forage.pickHerb(c, m); return;
+      case 'fish_cast': return forage.cast(c, m);
+      case 'fish_hook': forage.hook(c); sendProfileLater(c); return;
+      case 'fish_cancel': return forage.cancel(c);
       case 'farm_plant': case 'farm_water': case 'farm_harvest':
         if (c.seat) return;
         return farm.handle(c, m);

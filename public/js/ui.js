@@ -4,6 +4,7 @@ import { seatById } from '/shared/map.js';
 import { CROPS, MAX_PLOTS, stage, isRipe, yieldOf, canHarvest, othersMayPickAt, dayKey, fmtDur, fmtHour } from '/shared/farm.js';
 import { charSheet, FW } from './sprites.js';
 import { CUR_ICON, money } from '/shared/shop.js';
+import { itemOf } from '/shared/forage.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -145,7 +146,7 @@ export function createUI({ S, send, onFx }) {
     const g = $('portrait').getContext('2d');
     g.clearRect(0, 0, 48, 48);
     g.font = '32px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText({ tree: '🌳', well: '🪣', stele: '🪨', tank: '🎋', scarecrow: '🌾' }[id] || '❔', 24, 26);
+    g.fillText({ tree: '🌳', well: '🪣', stele: '🪨', tank: '🎋', scarecrow: '🌾', pond2: '🎣' }[id] || '❔', 24, 26);
   }
 
   function showPage() {
@@ -215,7 +216,9 @@ export function createUI({ S, send, onFx }) {
   };
   function shopReply(m) {
     S.me.coins = m.coins;
-    if (D.npc?.id !== 'burger') return;
+    if (m.bag) S.me.bag = m.bag;
+    if (m.ok && m.act !== 'burger') toast(`${CUR_ICON} 现在有 ${money(m.coins)}`);
+    if (D.npc?.id !== m.npc) return;
     D.pages = [m.text];
     D.page = 0;
     D.opts = D.npc.nodes.start.opts;
@@ -270,7 +273,11 @@ export function createUI({ S, send, onFx }) {
     info.appendChild(el('div', 'stats', `茶桌战绩：胜 ${st.w} · 负 ${st.l} · 平 ${st.d}`));
     const hv = Object.entries(p.harvest || {}).filter(([k, n]) => CROPS[k] && n > 0);
     info.appendChild(el('div', 'stats', `菜园收成：${hv.length ? hv.map(([k, n]) => `${CROPS[k].icon}×${n}`).join(' ') : '还没有'}`));
-    info.appendChild(el('div', 'stats', (isMe ? `钱袋：${CUR_ICON} ${money(S.me.coins || 0)} · ` : '') + `吃过汉堡：🍔 ${p.burgers || 0} 个`));
+    info.appendChild(el('div', 'stats', (isMe ? `钱袋：${CUR_ICON} ${money(S.me.coins || 0)} · ` : '') + `吃过汉堡：🍔 ${p.burgers || 0} 个 · 钓到鱼：🐟 ${p.caught || 0} 条`));
+    if (isMe) {
+      const bag = Object.entries(S.me.bag || {}).filter(([k, n]) => itemOf(k) && n > 0);
+      info.appendChild(el('div', 'stats', `背篓：${bag.length ? bag.map(([k, n]) => `${itemOf(k).icon}${itemOf(k).name}×${n}`).join(' ') : '空的'}`));
+    }
     if (isMe) {
       const f = el('form', 'sign');
       const inp = el('input'); inp.maxLength = 30; inp.placeholder = '写一句签名…'; inp.value = p.sign || '';

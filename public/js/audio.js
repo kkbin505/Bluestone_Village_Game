@@ -73,6 +73,31 @@ export function playChomp() {
   }
 }
 
+// 鱼咬钩：“咚”的一声水响
+export function playPlop() {
+  if (!ac || ac.state !== 'running') return;
+  const t = ac.currentTime + 0.01;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(140, t + 0.12);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+  o.connect(g).connect(ac.destination);
+  o.start(t); o.stop(t + 0.2);
+}
+
+// 抛竿 / 鱼出水：一小段“哗”的水声
+export function playSplash(vol = 0.5) {
+  if (!ac || ac.state !== 'running') return;
+  const t = ac.currentTime + 0.01, len = Math.floor(ac.sampleRate * 0.35);
+  const b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  const n = ac.createBufferSource(); n.buffer = b;
+  const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 0.7;
+  const g = ac.createGain(); g.gain.value = vol;
+  n.connect(f).connect(g).connect(ac.destination);
+  n.start(t);
+}
+
 export function getAudioContext() {
   unlockAudio();
   return ac;

@@ -1,5 +1,5 @@
 // 游戏主循环：状态、移动、联网消息、交互
-import { isBlocked, map, seatById } from '/shared/map.js';
+import { isBlocked, map, seatById, TILE } from '/shared/map.js';
 import { NPCS, kidPos, dogPos } from '/shared/npcs.js';
 import { CROPS, stage, isRipe, dayKey, fmtHour } from '/shared/farm.js';
 import { createRenderer } from './render.js';
@@ -7,7 +7,8 @@ import { createInput } from './input.js';
 import { createNet } from './net.js';
 import { createUI } from './ui.js';
 import { createVista } from './vista.js';
-import { unlockAudio, playBark, playCoin, playChomp } from './audio.js';
+import { unlockAudio, playBark, playCoin, playChomp, playPlop, playSplash } from './audio.js';
+import { HERBS, HERB_REACH } from '/shared/forage.js';
 import { CUR_ICON, money } from '/shared/shop.js';
 import { createArcade } from './arcade.js';
 import { createGuide } from './guide.js';
@@ -56,6 +57,7 @@ function onMsg(m) {
     case 'welcome': {
       S.timeOffset = m.time - Date.now();
       S.ai = m.ai; S.emotes = m.emotes; S.farm = m.farm;
+      S.herbs = m.herbs || {}; S.fishers = new Map(m.fishing || []); S.fishing = null;
       S.me = { ...m.you, moving: false, seat: null };
       S.others.clear(); S.seats.clear();
       for (const p of m.players) { setPerson(p); if (p.seat) S.seats.set(p.seat, p.id); }
@@ -130,7 +132,7 @@ function onMsg(m) {
     }
     case 'profile': {
       const p = m.id === S.me.id ? S.me : S.others.get(m.id);
-      if (p) { p.sign = m.sign; p.stats = m.stats; p.harvest = m.harvest; p.burgers = m.burgers; }
+      if (p) { p.sign = m.sign; p.stats = m.stats; p.harvest = m.harvest; p.burgers = m.burgers; p.caught = m.caught; }
       break;
     }
     case 'status': {
@@ -151,10 +153,31 @@ function onMsg(m) {
       break;
     case 'farm_log': ui.log([[m.text]], 'sys'); break;
     case 'ai': ui.aiReply(m); break;
-    case 'coins': // 每天第一次进游戏送的金穗
+    case 'coins': // 金穗到账：每天第一次进游戏、收菜
       S.me.coins = m.coins;
       playCoin();
-      ui.toast(`${CUR_ICON} 今日进村礼：+${money(m.gained)}（现在有 ${money(m.coins)}）`, 4000);
+      if (m.why === 'daily') ui.toast(`${CUR_ICON} 今日进村礼：+${money(m.gained)}（现在有 ${money(m.coins)}）`, 4000);
+      break;
+    case 'bag': S.me.bag = m.bag; break;
+    case 'herb':
+      if (m.herb) S.herbs[m.id] = m.herb;
+      else delete S.herbs[m.id];
+      break;
+    case 'fishing': // 谁在钓鱼（画别人的鱼竿用）
+      if (m.id === S.me.id) break;
+      if (m.spot) S.fishers.set(m.id, m.spot); else S.fishers.delete(m.id);
+      break;
+    case 'fish_bite':
+      if (!S.fishing) break;
+      S.fishing.bite = performance.now();
+      S.emoteFx.set(S.me.id, { e: '❗', start: performance.now(), until: performance.now() + 1600 });
+      playPlop();
+      navigator.vibrate?.(120);
+      break;
+    case 'fish_res':
+      S.fishing = null;
+      if (m.ok) playSplash(0.6);
+      ui.toast(m.text, 3500);
       break;
     case 'shop':
       if (m.ate) playChomp();
@@ -185,6 +208,8 @@ function findTarget() {
   for (const ex of map.examines) consider('examine', ex, ex.x, ex.y, 26);
   for (const a of map.arcades) consider('arcade', { ...a, name: '游戏机' }, a.x, a.y, 20, -4);
   for (const s of map.seats) if (!S.seats.has(s.id)) consider('seat', s, s.x, s.y, 22, 4);
+  for (const [id, h] of Object.entries(S.herbs || {})) consider('herb', { id, ...h, name: HERBS[h.kind].name }, h.tx * TILE + 8, h.ty * TILE + 12, HERB_REACH - 4, -8);
+  for (const f of map.fishing) if (![...S.fishers.values()].includes(f.id)) consider('fish', { ...f, name: '鱼塘' }, f.x, f.y, 18, -2);
   for (const p of S.others.values()) consider('player', p, p.x, p.y, 24, 2);
   // 菜畦：优先选面朝的那一格（站在田垄上时上下两排一样近）
   const [fx, fy] = [[0, 1], [-1, 0], [1, 0], [0, -1]][me.dir] || [0, 1];
@@ -195,7 +220,7 @@ function findTarget() {
   return best;
 }
 
-const ACTION_LABEL = { npc: '对话', examine: '查看', seat: '坐下', player: '招呼', arcade: '玩游戏' };
+const ACTION_LABEL = { npc: '对话', examine: '查看', seat: '坐下', player: '招呼', arcade: '玩游戏', herb: '采药', fish: '钓鱼' };
 const actionLabel = (t) => (t.kind === 'plot' ? plotAction(t.ref) : t.kind === 'examine' && t.ref.vista ? '眺望' : t.kind === 'seat' && t.ref.view ? '看海' : ACTION_LABEL[t.kind]);
 const serverTime = () => Date.now() + S.timeOffset;
 function plotAction(spot) {
@@ -223,6 +248,7 @@ function interact() {
   if (ui.dialogOpen()) return ui.advance();
   if (vista.isOpen()) return leaveVista();
   if (S.me.seat) return standUp();
+  if (S.fishing) return send({ t: 'fish_hook' }); // 钓鱼时按交互 = 收竿
   const t = S.target;
   if (!t) return;
   if (t.kind === 'npc') ui.openDialog(t.ref);
@@ -232,6 +258,15 @@ function interact() {
   else if (t.kind === 'seat') send({ t: 'sit', seat: t.ref.id });
   else if (t.kind === 'player') ui.openPlayerMenu(t.ref);
   else if (t.kind === 'plot') ui.openPlot(t.ref);
+  else if (t.kind === 'herb') send({ t: 'herb_pick', id: t.ref.id });
+  else if (t.kind === 'fish') {
+    S.me.dir = t.ref.dir;
+    S.fishing = { spot: t.ref, bite: 0 };
+    send({ t: 'move', x: Math.round(S.me.x * 10) / 10, y: Math.round(S.me.y * 10) / 10, dir: S.me.dir, moving: false });
+    send({ t: 'fish_cast', spot: t.ref.id });
+    playSplash(0.25);
+    ui.toast('🎣 抛竿了。浮漂一沉、头顶冒出 ❗ 就赶紧收竿！', 3000);
+  }
 }
 $('btnA').onclick = interact;
 
@@ -288,6 +323,7 @@ function update(dt, now) {
   const [vx, vy] = ui.busy() || vista.isOpen() || arcade.isOpen() || guide.mapOpen() ? [0, 0] : input.vector();
   const want = !!(vx || vy);
   if (want && me.seat) standUp();
+  if (want && S.fishing) { S.fishing = null; send({ t: 'fish_cancel' }); } // 走开就收竿
   if (!me.seat) {
     // 起步和停步都有一小段缓冲，不是一下子全速、一下子定住
     const a = Math.min(1, dt * (want ? 16 : 24));
@@ -364,11 +400,11 @@ function update(dt, now) {
   minimap.update(now);
 
   // 交互目标
-  S.target = ui.dialogOpen() ? null : findTarget();
-  const label = vista.isOpen() ? (me.seat ? '起身' : '返回') : me.seat ? '起身' : S.target ? actionLabel(S.target) : '交互';
+  S.target = ui.dialogOpen() || S.fishing ? null : findTarget();
+  const label = S.fishing ? (S.fishing.bite && now - S.fishing.bite < 1600 ? '收竿！' : '收竿') : vista.isOpen() ? (me.seat ? '起身' : '返回') : me.seat ? '起身' : S.target ? actionLabel(S.target) : '交互';
   if ($('btnA').textContent !== label) $('btnA').textContent = label;
   const tname = (t) => (t.kind === 'plot' ? plotName(t.ref) : t.ref.name || (t.kind === 'seat' ? seatName(t.ref) : ''));
-  const hint = !me.seat && S.target ? `${actionLabel(S.target)}：${tname(S.target)}` : '';
+  const hint = S.fishing ? (S.fishing.bite ? '❗ 咬钩了，快收竿！' : '🎣 等鱼上钩…（走开就不钓了）') : !me.seat && S.target ? `${actionLabel(S.target)}：${tname(S.target)}` : '';
   if ($('prompt').textContent !== hint) { $('prompt').textContent = hint; $('prompt').classList.toggle('show', !!hint); }
   // 时钟
   const d = new Date(serverNow);
