@@ -475,6 +475,42 @@ export function charSheet(look) {
   return c;
 }
 
+// 柯基「黄豆」：侧面朝左，22×16。frame 0 站 / 1、2 跑 / 3 坐。没有尾巴，圆屁股。
+export const DOG_W = 22, DOG_H = 16;
+export function dogSprite(frame) {
+  const [c, g] = mk(DOG_W, DOG_H);
+  const P = painter(g);
+  const tan = '#d9893a', dark = '#b86e28', white = '#f6efe4', ink = '#2a1a12';
+  const sit = frame === 3;
+  const by = sit ? 1 : 0; // 坐下时身体后半段压低
+  // 腿（先画，身体盖在上面）
+  const legs = frame === 1 ? [[3, 0], [7, 0], [13, 0], [17, 0]]      // 前腿前伸、后腿后蹬
+    : frame === 2 ? [[5, 0], [6, 0], [14, 0], [15, 0]]                 // 收腿
+      : [[5, 0], [7, 0], [14, 0], [16, 0]];
+  if (!sit) for (const [lx] of legs) { P(lx, 12, 2, 2, tan); P(lx, 14, 2, 1, white); }
+  else { P(5, 12, 2, 2, tan); P(5, 14, 2, 1, white); P(7, 12, 2, 2, tan); P(7, 14, 2, 1, white); P(13, 13, 6, 2, tan); P(12, 14, 3, 1, white); }
+  // 身体
+  P(5, 6, 13, 6 + (sit ? 1 : 0), tan);
+  P(5, 6, 13, 1, dark);
+  P(6, 10 + by, 10, 2, white);           // 白肚皮
+  // 圆屁股（没有尾巴），带一撮白毛
+  P(17, 7 + by, 2, 4, tan); P(18, 8 + by, 1, 2, white); P(17, 6 + by, 1, 1, dark);
+  if (sit) P(13, 12, 6, 1, tan);
+  // 胸口白毛
+  P(3, 7, 4, 5, white);
+  // 头
+  P(1, 2, 7, 6, tan);
+  P(0, 5, 4, 3, white);                    // 白嘴筒
+  P(0, 5, 1, 1, ink);                      // 鼻子
+  P(4, 2, 1, 4, white);                    // 额头白纹
+  P(3, 4, 1, 1, ink);                      // 眼睛
+  P(1, 7, 2, 1, '#e98a8a');                // 舌头
+  // 大立耳
+  P(5, 0, 2, 2, tan); P(6, -1 + 1, 1, 1, dark); P(5, 1, 1, 1, '#f2b5a8');
+  P(2, 0, 2, 2, tan); P(2, 1, 1, 1, '#f2b5a8');
+  return c;
+}
+
 export function catSprite(frame) {
   const [c, g] = mk(14, 11);
   const P = painter(g);

@@ -1,12 +1,12 @@
 // 游戏主循环：状态、移动、联网消息、交互
 import { isBlocked, map, seatById } from '/shared/map.js';
-import { NPCS, kidPos } from '/shared/npcs.js';
+import { NPCS, kidPos, dogPos } from '/shared/npcs.js';
 import { createRenderer } from './render.js';
 import { createInput } from './input.js';
 import { createNet } from './net.js';
 import { createUI } from './ui.js';
 import { createVista } from './vista.js';
-import { unlockAudio } from './audio.js';
+import { unlockAudio, playBark } from './audio.js';
 import { createArcade } from './arcade.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,11 +19,12 @@ const S = {
 const params = new URLSearchParams(location.search);
 if (params.has('night')) S.forceNight = 0.55;
 if (params.has('day')) S.forceNight = 0;
+if (params.has('debug')) window.__S = S; // 调试用
 
 const renderer = createRenderer($('cv'));
 const net = createNet(onMsg, onStatus);
 const send = net.send;
-const ui = createUI({ S, send });
+const ui = createUI({ S, send, onFx: (fx) => { if (fx === 'bark') dogBark(); } });
 const vista = createVista($('vistaCv'), S);
 const arcade = createArcade({ send, toast: ui.toast });
 const input = createInput({ onAction: interact, onChat: () => ui.openChat(), onEscape: (typing) => { ui.closeAll(); if (!typing) leaveVista(); } });
@@ -200,6 +201,19 @@ $('cv').addEventListener('click', (e) => {
   }
 });
 
+// ---------- 柯基黄豆 ----------
+const dogNear = new Set();
+let lastBark = -1e9;
+function dogBark() {
+  const now = performance.now();
+  lastBark = now;
+  S.dogBarkAt = now;
+  S.bubbles.set('npc:dog', { text: '汪！汪！', until: now + 1800 });
+  const dog = S.npcs.find((n) => n.npc.kind === 'dog');
+  const dist = dog && S.me ? Math.hypot(S.me.x - dog.x, S.me.y - dog.y) : 999;
+  if (!vista.isOpen() && !arcade.isOpen()) playBark(1 - dist / 240); // 离得越远声音越小
+}
+
 // ---------- 主循环 ----------
 let last = performance.now(), lastSend = 0, sentMoving = false;
 function frame(now) {
@@ -240,16 +254,32 @@ function update(dt, now) {
   const serverNow = Date.now() + S.timeOffset;
   S.npcs = NPCS.map((npc) => {
     let s;
-    if (npc.posFor) s = { ...npc.posFor(me.flags), dir: 0, moving: false };
+    if (npc.kind === 'dog') s = dogPos(serverNow);
+    else if (npc.posFor) s = { ...npc.posFor(me.flags), dir: 0, moving: false };
     else if (npc.path) s = kidPos(npc, serverNow);
     else s = { x: npc.x, y: npc.y, dir: npc.dir, moving: false };
     // 玩家靠近时转身看向玩家
     if (!s.moving && npc.kind !== 'cat') {
       const dx = me.x - s.x, dy = me.y - s.y;
-      if (Math.hypot(dx, dy) < 40) s.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+      if (Math.hypot(dx, dy) < 40) {
+        if (npc.kind === 'dog') { s.dir = dx < 0 ? 1 : 2; s.sit = false; }
+        else s.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+      }
     }
     return { npc, ...s };
   });
+  // 黄豆：有人靠近就叫两声
+  const dog = S.npcs.find((n) => n.npc.kind === 'dog');
+  if (dog) {
+    for (const p of [me, ...S.others.values()]) {
+      const d = Math.hypot(p.x - dog.x, p.y - dog.y);
+      if (d < 40 && !dogNear.has(p.id)) {
+        dogNear.add(p.id);
+        if (now - lastBark > 4000) dogBark();
+      } else if (d > 60) dogNear.delete(p.id);
+    }
+  }
+
   // 交互目标
   S.target = ui.dialogOpen() ? null : findTarget();
   const label = vista.isOpen() ? (me.seat ? '起身' : '返回') : me.seat ? '起身' : S.target ? actionLabel(S.target) : '交互';

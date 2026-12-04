@@ -1,7 +1,7 @@
 // 渲染：地面 → 按 y 排序的物件与角色 → 夜色与灯光 → 名字、气泡（屏幕空间）
 import { TILE, W, H, map } from '/shared/map.js';
 import { charById } from '/shared/characters.js';
-import { buildGround, objectSprite, charSheet, catSprite, FW, FH } from './sprites.js';
+import { buildGround, objectSprite, charSheet, catSprite, dogSprite, DOG_W, DOG_H, FW, FH } from './sprites.js';
 
 function wrap(ctx, text, maxW) {
   const lines = [];
@@ -50,6 +50,13 @@ export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   const ground = buildGround();
   const cats = [catSprite(0), catSprite(1)];
+  // 柯基：朝左 4 帧 + 镜像出朝右 4 帧
+  const dogL = [0, 1, 2, 3].map(dogSprite);
+  const dogR = dogL.map((src) => {
+    const c = document.createElement('canvas'); c.width = DOG_W; c.height = DOG_H;
+    const g = c.getContext('2d'); g.translate(DOG_W, 0); g.scale(-1, 1); g.drawImage(src, 0, 0);
+    return c;
+  });
   const light = document.createElement('canvas');
   const lctx = light.getContext('2d');
   let scale = 3, dpr = 1, cam = { x: 0, y: 0 }, vw = 0, vh = 0;
@@ -132,7 +139,13 @@ export function createRenderer(canvas) {
         ctx.drawImage(img, dx, dy);
       } else if (e.n) {
         const n = e.n;
-        if (n.npc.kind === 'cat') {
+        if (n.npc.kind === 'dog') {
+          const f = n.moving ? (Math.floor(t / 90) % 2 ? 1 : 2) : n.sit ? 3 : 0;
+          const since = t - (S.dogBarkAt || -1e9);
+          const hop = since < 600 && since % 280 < 120 ? 2 : 0;   // 叫一声跳一下，共两下
+          ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(Math.round(n.x) - 8, Math.round(n.y) - 1, 16, 2);
+          ctx.drawImage((n.dir === 2 ? dogR : dogL)[f], Math.round(n.x) - DOG_W / 2, Math.round(n.y) - DOG_H + 1 - hop);
+        } else if (n.npc.kind === 'cat') {
           ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(Math.round(n.x) - 6, Math.round(n.y) - 1, 12, 2);
           ctx.drawImage(cats[Math.floor(t / 700) % 2], Math.round(n.x) - 7, Math.round(n.y) - 10);
         } else drawChar(n.npc.look, n.x, n.y, n.dir, n.moving, null, t);
@@ -191,7 +204,7 @@ export function createRenderer(canvas) {
 
     // 名字、气泡、表情
     const heads = [];
-    for (const n of S.npcs) if (n.npc.kind !== 'cat') heads.push({ x: n.x, y: n.y, name: n.npc.name, color: '#ffe08a' });
+    for (const n of S.npcs) if (n.npc.kind !== 'cat') heads.push({ x: n.x, y: n.y + (n.npc.kind === 'dog' ? 9 : 0), name: n.npc.name, color: '#ffe08a', id: 'npc:' + n.npc.id });
     for (const p of S.others.values()) heads.push({ x: p.x, y: p.y + (p.seat ? 2 : 0), name: p.name, color: '#ffffff', id: p.id, status: p.status });
     heads.push({ x: me.x, y: me.y + (me.seat ? 2 : 0), name: me.name, color: '#a8f0a0', id: me.id, status: me.status });
     for (const h of heads) {

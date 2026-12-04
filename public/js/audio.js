@@ -9,6 +9,39 @@ export function unlockAudio() {
   } catch { /* 不支持就算了 */ }
 }
 
+// 小狗叫声：两声“汪汪”。音高下滑的锯齿波过带通滤波，再加一点噪声显得毛糙。
+export function playBark(vol = 1) {
+  if (!ac || ac.state !== 'running' || vol <= 0.02) return;
+  const t0 = ac.currentTime + 0.02;
+  for (const dt of [0, 0.28]) woof(t0 + dt, Math.min(1, vol));
+}
+function woof(t, vol) {
+  const out = ac.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(0.45 * vol, t + 0.012);
+  out.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+  out.connect(ac.destination);
+
+  const o = ac.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(760, t);
+  o.frequency.exponentialRampToValueAtTime(390, t + 0.14);
+  const bp = ac.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = 950; bp.Q.value = 1.4;
+  o.connect(bp).connect(out);
+  o.start(t); o.stop(t + 0.2);
+
+  const len = Math.floor(ac.sampleRate * 0.12);
+  const nb = ac.createBuffer(1, len, ac.sampleRate);
+  const d = nb.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const n = ac.createBufferSource(); n.buffer = nb;
+  const nf = ac.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 1600; nf.Q.value = 0.8;
+  const ng = ac.createGain(); ng.gain.value = 0.35;
+  n.connect(nf).connect(ng).connect(out);
+  n.start(t);
+}
+
 export function getAudioContext() {
   unlockAudio();
   return ac;
