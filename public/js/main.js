@@ -96,6 +96,15 @@ function onMsg(m) {
       S.bubbles.set(m.id, { text: m.text, until: performance.now() + 5000 + m.text.length * 120 });
       ui.log([[m.scope === 'all' ? '[全村] ' : '', 'tag'], [m.name + '：', 'name'], [m.text]], m.scope);
       break;
+    case 'history': { // 见面时回放两人之间的旧对话
+      const when = (ts) => new Date(ts).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      ui.log([[`—— 与 ${m.with.name} 的聊天记录 ——`]], 'sys hist');
+      for (const e of m.items) {
+        const who = e.scope === 'whisper' ? (e.mine ? `你对 ${m.with.name} 说：` : `${e.name} 对你说：`) : `${e.mine ? '你' : e.name}：`;
+        ui.log([[when(e.ts) + ' ', 'time'], [e.scope === 'whisper' ? '[私聊] ' : '', 'tag'], [who, 'name'], [e.text]], 'hist' + (e.scope === 'whisper' ? ' whisper' : ''));
+      }
+      break;
+    }
     case 'whisper': {
       const out = m.from === S.me.id;
       ui.log([['[私聊] ', 'tag'], [out ? `你对 ${m.toName} 说：` : `${m.fromName} 对你说：`, 'name'], [m.text]], 'whisper');

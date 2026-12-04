@@ -6,9 +6,11 @@ import { data, save } from './db.js';
 import { getSessionPlayer } from './auth.js';
 import { createMinigames } from './minigame.js';
 import { createFarm } from './farm.js';
+import { createChatLog } from './chatlog.js';
 
 export const EMOTES = ['👋', '🙏', '😄', '❤️', '😳', '💢', '❓', '🎵', '🍵', '💤'];
 const NEAR = 15 * TILE;
+const HISTORY_AGAIN = 10 * 60 * 1000; // 同一对玩家 10 分钟内只回放一次旧对话
 const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
 
 export function createWorld(server, { ai }) {
@@ -44,6 +46,7 @@ export function createWorld(server, { ai }) {
   });
 
   const farm = createFarm({ broadcast, getConn: (id) => online.get(id) });
+  const chatlog = createChatLog();
 
   server.on('upgrade', (req, socket, head) => {
     const reject = (code) => { socket.write(`HTTP/1.1 ${code}\r\n\r\n`); socket.destroy(); };
@@ -73,6 +76,7 @@ export function createWorld(server, { ai }) {
     const c = {
       ws, p, x, y, dir: p.dir ?? 3, moving: false, seat: null, status: '', dirty: false,
       lastMove: Date.now(), lastChat: 0, lastEmote: 0, bucket: 40, bucketAt: Date.now(),
+      nearBy: new Set(), histShown: new Map(), // 见面检测：当前在身边的人、上次给谁回放过旧对话
       send: (m) => ws.readyState === 1 && ws.send(JSON.stringify(m)),
     };
     online.set(p.id, c);
@@ -133,8 +137,9 @@ export function createWorld(server, { ai }) {
         if (!text || now - c.lastChat < 700) return;
         c.lastChat = now;
         const msg = { t: 'chat', id: c.p.id, name: c.p.name, text, scope: m.scope === 'all' ? 'all' : 'near' };
-        if (msg.scope === 'all') broadcast(msg);
-        else for (const o of online.values()) if (near(o, c)) o.send(msg);
+        const to = msg.scope === 'all' ? [...online.values()] : [...online.values()].filter((o) => near(o, c));
+        for (const o of to) o.send(msg);
+        chatlog.add(c.p.id, msg.scope, to.filter((o) => o !== c).map((o) => o.p.id), text);
         return;
       }
       case 'whisper': {
@@ -145,7 +150,7 @@ export function createWorld(server, { ai }) {
         if (!to) return c.send({ t: 'sys', text: '对方不在线' });
         const msg = { t: 'whisper', from: c.p.id, fromName: c.p.name, to: to.p.id, toName: to.p.name, text };
         to.send(msg);
-        if (to !== c) c.send(msg);
+        if (to !== c) { c.send(msg); chatlog.add(c.p.id, 'whisper', [to.p.id], text); }
         return;
       }
       case 'emote': {
@@ -221,6 +226,32 @@ export function createWorld(server, { ai }) {
     }
     if (ps.length) broadcast({ t: 'state', ps });
   }, 100);
+
+  // 见面检测（每秒）：两人刚走到聊天范围内时，把两人之间的旧对话推给双方
+  setInterval(() => {
+    const now = Date.now();
+    const cs = [...online.values()];
+    for (const c of cs) {
+      for (const o of cs) {
+        if (o === c) continue;
+        const isNear = near(c, o);
+        const was = c.nearBy.has(o.p.id);
+        if (isNear && !was) {
+          c.nearBy.add(o.p.id);
+          if (now - (c.histShown.get(o.p.id) || 0) < HISTORY_AGAIN) continue;
+          const items = chatlog.between(c.p.id, o.p.id);
+          if (!items.length) continue;
+          c.histShown.set(o.p.id, now);
+          const name = (id) => data.players[id]?.name || '？';
+          c.send({
+            t: 'history', with: { id: o.p.id, name: o.p.name },
+            items: items.map((e) => ({ ts: e.ts, mine: e.from === c.p.id, name: name(e.from), scope: e.scope, text: e.text })),
+          });
+        } else if (!isNear && was) c.nearBy.delete(o.p.id);
+      }
+      for (const id of c.nearBy) if (!online.has(id)) c.nearBy.delete(id);
+    }
+  }, 1000);
 
   // 定期把位置写盘
   setInterval(() => {

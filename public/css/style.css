@@ -47,6 +47,8 @@ body.chatting #chatlog .line.old { opacity: .85; }
 #chatlog .tag { color: #9fd3ff; }
 #chatlog .whisper .tag, #chatlog .whisper .name { color: #ffb3d1; }
 #chatlog .sys { color: #b9e5a5; font-style: italic; }
+#chatlog .hist { background: rgba(20, 14, 8, .4); color: #d9ccb4; }
+#chatlog .hist .time { color: #a8977c; font-size: 11px; }
 
 /* 摇杆与按钮 */
 #stick { position: fixed; left: 24px; bottom: calc(24px + var(--safe-b)); width: 112px; height: 112px; border-radius: 50%; background: rgba(246, 236, 214, .16); border: 2px solid rgba(246, 236, 214, .35); display: none; z-index: 6; touch-action: none; }
