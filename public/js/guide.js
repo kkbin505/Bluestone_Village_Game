@@ -137,7 +137,6 @@ export function createGuide({ S, send, toast, groundCanvas, isBusy }) {
   function closeMap() { $('mapPanel').classList.add('hidden'); }
   const mapOpen = () => !$('mapPanel').classList.contains('hidden');
   $('mapPanel').addEventListener('click', (e) => { if (e.target.id === 'mapPanel') closeMap(); });
-  $('btnMap').onclick = () => (mapOpen() ? closeMap() : openMap());
   addEventListener('keydown', (e) => {
     if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
     if (e.key.toLowerCase() === 'm') (mapOpen() ? closeMap() : openMap());
@@ -149,11 +148,11 @@ export function createGuide({ S, send, toast, groundCanvas, isBusy }) {
     { text: () => (touch() ? '拖动左下角的摇杆，走几步' : '按方向键或 WASD，走几步'), pulse: 'stick' },
     { text: () => `跟着金色光点，去和${story.name}说说话（走近后按${touch() ? '「对话」' : '空格'}）`, pulse: 'btnA', start: () => goTo({ name: story.name, x: story.x, y: story.y }, true) },
     { text: () => '点 😊，发个表情跟大家打招呼', pulse: 'btnEmote' },
-    { text: () => `点 🗺️${touch() ? '' : '（或按 M）'}打开地图，选一个想去的地方`, pulse: 'btnMap' },
+    { text: () => `点右上角的小地图${touch() ? '' : '（或按 M）'}打开大地图，选一个想去的地方`, pulse: 'minimap' },
   ];
   let step = -1, walked = 0, lastPos = null;
   function show() {
-    for (const id of ['stick', 'btnA', 'btnEmote', 'btnMap']) $(id).classList.remove('pulse');
+    for (const id of ['stick', 'btnA', 'btnEmote', 'minimap']) $(id).classList.remove('pulse');
     if (step < 0 || step >= STEPS.length) { $('guide').classList.add('hidden'); return; }
     const s = STEPS[step];
     $('guideStep').textContent = `新手引导 ${step + 1}/${STEPS.length}`;
