@@ -56,12 +56,12 @@ export function createAI(env = process.env) {
   const usage = new Map();   // playerId -> [timestamps]
   const PER_MIN = +env.AI_RATE_PER_MIN || 8;
 
-  async function call(p, messages) {
+  async function call(p, messages, maxTokens = 200) {
     if (p.call) return p.call(messages);
     const res = await fetch(`${p.baseURL}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${p.key}` },
-      body: JSON.stringify({ model: p.model, messages, max_tokens: 200, temperature: 0.8 }),
+      body: JSON.stringify({ model: p.model, messages, max_tokens: maxTokens, temperature: 0.8 }),
       signal: AbortSignal.timeout(20000),
     });
     if (!res.ok) throw new Error(`${p.label} HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
@@ -71,7 +71,8 @@ export function createAI(env = process.env) {
     return text;
   }
 
-  async function chat(player, npc, text) {
+  // opts.context：额外的系统提示（比如正在读的那段书）；opts.key：另开一份对话记录；opts.limit：回答字数上限
+  async function chat(player, npc, text, opts = {}) {
     if (!providers.length) throw new Error('AI 未启用');
     const now = Date.now();
     const list = (usage.get(player.id) || []).filter((t) => now - t < 60000);
@@ -79,22 +80,24 @@ export function createAI(env = process.env) {
     list.push(now);
     usage.set(player.id, list);
 
-    const hk = `${player.id}:${npc.id}`;
+    const hk = `${player.id}:${opts.key || npc.id}`;
+    const limit = opts.limit || 60;
     const hist = history.get(hk) || [];
     const role = charById[player.charId]?.title || '旅人';
     const system = [
       npc.persona,
       `世界设定：${WORLD_LORE}`,
       `正在和你说话的是一位名叫「${player.name}」的${role}。`,
-      '要求：始终用简体中文、以角色口吻回答，口语化，每次不超过 60 个字（人设里定了更短的字数或只能用叫声回应的，以人设为准）；不要提及自己是 AI 或模型；遇到现代事物时用古人的好奇口吻回应；不输出任何不适宜的内容。',
+      `要求：始终用简体中文、以角色口吻回答，口语化，每次不超过 ${limit} 个字（人设里定了更短的字数或只能用叫声回应的，以人设为准）；不要提及自己是 AI 或模型；遇到现代事物时用古人的好奇口吻回应；不输出任何不适宜的内容。`,
       '关于村里的玩法、价格和规则，只按人设和世界设定里写的回答，不知道就说不清楚，不要编造；不提供、不推荐任何游戏或文件的下载来源。',
-    ].join('\n');
+      opts.context || '',
+    ].filter(Boolean).join('\n');
     const messages = [{ role: 'system', content: system }, ...hist, { role: 'user', content: text }];
 
     let lastErr;
     for (const p of providers) {
       try {
-        const reply = (await call(p, messages)).slice(0, 200);
+        const reply = (await call(p, messages, limit > 60 ? 320 : 200)).slice(0, Math.max(200, limit * 2));
         hist.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
         history.set(hk, hist.slice(-8));
         return reply;

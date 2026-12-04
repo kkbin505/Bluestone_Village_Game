@@ -33,7 +33,7 @@ export const NPCS = [
     },
   },
   {
-    id: 'teacher', name: '白先生', title: '私塾先生', ...at(SPOTS.teacher), dir: 0, ai: true,
+    id: 'teacher', name: '白先生', title: '私塾先生', ...at(SPOTS.teacher), dir: 0, ai: true, library: true,
     persona: '你是青石村私塾的白先生，年近六十，教村里孩子读书。性格严肃讲礼，爱考人，其实心很软。说话文绉绉，常引古语，兴致来了爱出个对子考考对方，对方答上来会很高兴。你的小秘密：你在偷偷写一本《青石村志》，记下村里每个人的趣事，有人问会不会写进去，你会故作神秘。你和药铺何郎中是老朋友，曾托人给他送过一本《百草集》。小豆子是你最头疼也最喜欢的学生。',
     look: { skin: '#efc8a2', hair: '#9a9a9a', style: 'cap', robe: '#2f4f6f', robe2: '#e9eef2', belt: '#1c2f42', acc: 'fan' },
     entry: [

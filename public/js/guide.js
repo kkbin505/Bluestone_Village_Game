@@ -10,7 +10,7 @@ export const PLACES = [
   { id: 'tea', icon: '🍵', name: '茶馆', tip: '喝茶、猜拳、掷骰子', ...at(SPOTS.tea) },
   { id: 'plaza', icon: '🌳', name: '老槐树广场', tip: '柯基黄豆在这儿跑', ...at([30, 19]) },
   { id: 'doc', icon: '🌿', name: '药铺', tip: '何郎中', ...at(SPOTS.doc) },
-  { id: 'school', icon: '📖', name: '私塾', tip: '白先生', ...at(SPOTS.teacher) },
+  { id: 'school', icon: '📖', name: '私塾', tip: '白先生，可借书', ...at(SPOTS.teacher) },
   { id: 'bamboo', icon: '🎋', name: '竹林', tip: '河东边，很安静', ...at([54, 8]) },
   { id: 'pond', icon: '🪷', name: '荷塘', tip: '塘边有长椅', ...at([53, 26]) },
   { id: 'farm', icon: '🥬', name: '菜园', tip: '种菜、浇水、收菜', ...at([8, 34]) },
