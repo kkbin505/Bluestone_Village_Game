@@ -1,5 +1,5 @@
 // NPC 定义：站位、外观、分支对话、AI 人设
-import { SPOTS, KID_PATH, TILE } from './map.js';
+import { SPOTS, KID_PATH, TILE, mulberry } from './map.js';
 
 // 可由客户端设置的剧情标记（服务端白名单）
 export const FLAGS = ['book_taken', 'book_delivered', 'book_done', 'cat_quest', 'cat_found', 'cat_done', 'riddle1', 'riddle2'];
@@ -112,6 +112,16 @@ export const NPCS = [
     },
   },
   {
+    id: 'dog', name: '黄豆', title: '柯基', kind: 'dog', x: 30 * TILE, y: 21 * TILE, dir: 1,
+    entry: [{ go: 'start' }],
+    nodes: {
+      start: { say: ['（一只圆滚滚的柯基颠颠地跑过来。它没有尾巴，开心的时候只好扭屁股。）', '它叫黄豆，是全村一起养的狗，整天在广场上跑来跑去。'], opts: [{ text: '摸摸它', go: 'pet', fx: 'bark' }, { text: '扔个小石子', go: 'fetch', fx: 'bark' }, { text: '离开', end: true }] },
+      pet: { say: ['汪！汪！（黄豆一骨碌翻过身，露出了肚皮）'], opts: [{ text: '揉揉肚子', go: 'belly' }, { text: '离开', end: true }] },
+      belly: { say: ['（黄豆眯着眼睛，短腿在空中乱蹬，看起来幸福极了）'], opts: [{ text: '……', end: true }] },
+      fetch: { say: ['（黄豆冲出去，迈着小短腿追了半天，叼回来的却是一片树叶。）', '汪！（它一脸骄傲。）'], opts: [{ text: '好狗狗', end: true }] },
+    },
+  },
+  {
     id: 'cat', name: '团子', title: '橘猫', kind: 'cat', x: 0, y: 0, dir: 0,
     // 位置随剧情变化（客户端按玩家自己的标记计算）
     posFor(flags) {
@@ -128,6 +138,29 @@ export const NPCS = [
 ];
 
 export const npcById = Object.fromEntries(NPCS.map((n) => [n.id, n]));
+
+// 柯基黄豆：在广场南边来回跑。按服务器时间分段，每段跑向左/右半边的一个随机点，
+// 所有客户端算出的位置一致。
+const DOG_SEG = 4300, DOG_SPEED = 62;
+const DOG_AREA = { x0: 24.5 * TILE, x1: 35.5 * TILE, y0: 19.5 * TILE, y1: 23 * TILE };
+function dogTarget(k) {
+  const r = mulberry((k * 2654435761) >>> 0);
+  const half = (DOG_AREA.x1 - DOG_AREA.x0) / 2;
+  const left = k % 2 === 0;                         // 一段往左、一段往右：来回跑
+  const x = DOG_AREA.x0 + (left ? 0 : half) + r() * half;
+  const y = DOG_AREA.y0 + r() * (DOG_AREA.y1 - DOG_AREA.y0);
+  return { x, y, sit: r() < 0.3 };
+}
+export function dogPos(t) {
+  const k = Math.floor(t / DOG_SEG);
+  const a = dogTarget(k - 1), b = dogTarget(k);
+  const e = (t - k * DOG_SEG) / 1000;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const dur = Math.hypot(dx, dy) / DOG_SPEED;
+  const dir = dx < 0 ? 1 : 2;
+  if (e < dur) { const q = e / dur; return { x: a.x + dx * q, y: a.y + dy * q, dir, moving: true }; }
+  return { x: b.x, y: b.y, dir, moving: false, sit: b.sit && e > dur + 0.4 };
+}
 
 // 小豆子沿路线巡逻：所有客户端按服务器时间算出一致位置
 export function kidPos(npc, t) {

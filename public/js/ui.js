@@ -8,7 +8,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const RPS = { rock: '✊ 石头', scissors: '✌️ 剪刀', paper: '✋ 布' };
 const DICE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
-export function createUI({ S, send }) {
+export function createUI({ S, send, onFx }) {
   // ---------- 提示 ----------
   let toastTimer;
   function toast(text, ms = 2600) {
@@ -92,7 +92,7 @@ export function createUI({ S, send }) {
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, cv.width, cv.height);
     if (look) g.drawImage(charSheet(look), 0, 0, FW, 14, 0, 2, 48, 42);
-    else { g.font = '34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🐱', 24, 26); }
+    else { g.font = '34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(D.npc?.kind === 'dog' ? '🐶' : '🐱', 24, 26); }
   }
 
   function typeText(text, done) {
@@ -163,6 +163,7 @@ export function createUI({ S, send }) {
   }
 
   function choose(o) {
+    if (o.fx) onFx?.(o.fx);
     if (o.set && !S.me.flags[o.set]) {
       S.me.flags[o.set] = true;
       send({ t: 'flag', key: o.set });
