@@ -153,6 +153,7 @@ table.inv td button { border: 1px solid var(--wood); background: var(--paper2); 
 #arcade { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: radial-gradient(circle at 50% 30%, #3a2418, #120a08); color: var(--paper); padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ar-top { display: flex; align-items: center; gap: 6px; padding: 8px 10px; }
 .ar-title { flex: 1; min-width: 0; font-weight: bold; color: #f2d48a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar-btns { display: flex; gap: 6px; flex: none; }
 .ar-top button { width: 38px; height: 38px; border-radius: 10px; border: 1px solid rgba(217, 180, 74, .5); background: rgba(255, 240, 210, .08); color: var(--paper); font-size: 17px; flex: none; }
 .ar-screen { flex: 1 1 auto; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 4px; }
 #arCv { image-rendering: pixelated; image-rendering: crisp-edges; background: #000; box-shadow: 0 0 0 4px #4a2a1a, 0 0 0 6px #d9b44a, 0 10px 40px rgba(0, 0, 0, .6); }
@@ -185,12 +186,22 @@ body.touch .ar-pad { display: flex; align-items: center; justify-content: space-
 .ar-ab button { position: absolute; width: 68px; height: 68px; border-radius: 50%; border: 3px solid #5a1a14; background: radial-gradient(circle at 35% 30%, #e0584a, #a8281e); color: #fff3dc; font-size: 22px; font-weight: bold; box-shadow: 0 4px 0 #4a120d; }
 .ar-ab .b { left: 0; bottom: 6px; } .ar-ab .a { right: 0; top: 6px; }
 .ar-pad button.on { transform: translateY(3px); box-shadow: 0 1px 0 #4a120d; filter: brightness(1.2); }
-/* 横屏手机：手柄浮在画面两侧 */
+/* 横屏手机：画面居中占满高度，按钮都放在画面左右两侧的空白里，不压画面
+   左：标题 / SELECT START / 十字键　　右：工具按钮 / A B */
 @media (orientation: landscape) and (max-height: 520px) {
-  body.touch .ar-pad { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 max(14px, env(safe-area-inset-left)) 12px; pointer-events: none; background: none; }
-  body.touch .ar-pad > * { pointer-events: auto; opacity: .85; }
-  body.touch .ar-top { position: absolute; top: 0; right: 0; left: 0; z-index: 2; background: linear-gradient(rgba(0,0,0,.5), transparent); }
-  body.touch .ar-screen { padding: 4px 0; }
+  body.touch #arcade {
+    display: grid;
+    grid-template-columns: minmax(164px, 1fr) minmax(0, calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * 256 / 240)) minmax(164px, 1fr);
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: "title screen btns" "mid screen ." "dpad screen ab";
+  }
+  body.touch .ar-top, body.touch .ar-pad { display: contents; }
+  body.touch .ar-title { grid-area: title; padding: 10px 8px 0 12px; white-space: normal; overflow-wrap: anywhere; font-size: 15px; }
+  body.touch .ar-btns { grid-area: btns; display: grid; grid-template-columns: repeat(3, 38px); gap: 6px; justify-self: end; padding: 8px 10px 0 0; }
+  body.touch .ar-screen { grid-area: screen; padding: 4px 0; }
+  body.touch .ar-mid { grid-area: mid; align-self: end; justify-self: center; margin: 0 0 6px; }
+  body.touch .ar-dpad { grid-area: dpad; justify-self: center; margin: 0 0 12px 4px; }
+  body.touch .ar-ab { grid-area: ab; justify-self: center; width: 150px; margin: 0 4px 12px 0; }
 }
 body.arcading #toast { z-index: 60; }
 /* 竖屏手机：START/SELECT 单独一行，十字键和 AB 分居两侧 */
