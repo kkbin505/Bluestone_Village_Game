@@ -17,13 +17,16 @@
   <button id="meBtn" title="我的名帖">…</button>
   <span id="onlineCount"></span>
   <span id="clock"></span>
+  <button id="navChip" class="hidden" title="取消指路"></button>
 </div>
 <div id="netStatus"></div>
 <div id="prompt"></div>
+<div id="guide" class="hidden"><div class="gtop"><span id="guideStep"></span><button id="guideSkip">跳过</button></div><div id="guideText"></div></div>
 <div id="chatlog"></div>
 
 <div id="stick"><div id="knob"></div></div>
 <div id="buttons">
+  <button id="btnMap" title="地图 (M)">🗺️</button>
   <button id="btnEmote" title="表情">😊</button>
   <button id="btnChat" title="聊天 (T)">💬</button>
   <button id="btnA" title="交互 (空格)">交互</button>
@@ -56,6 +59,7 @@
 </div>
 
 <div id="card" class="modal hidden"></div>
+<div id="mapPanel" class="modal hidden"></div>
 
 <div id="arcade" class="hidden">
   <div class="ar-top">
