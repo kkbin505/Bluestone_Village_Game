@@ -32,7 +32,7 @@ export const NPCS = [
     },
   },
   {
-    id: 'teacher', name: '白先生', title: '私塾先生', ...at(SPOTS.teacher), dir: 0,
+    id: 'teacher', name: '白先生', title: '私塾先生', ...at(SPOTS.teacher), dir: 0, library: true,
     look: { skin: '#efc8a2', hair: '#9a9a9a', style: 'cap', robe: '#2f4f6f', robe2: '#e9eef2', belt: '#1c2f42', acc: 'fan' },
     entry: [
       { if: ['book_delivered'], not: ['book_done'], go: 'thanks' },

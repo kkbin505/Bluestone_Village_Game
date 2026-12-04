@@ -244,3 +244,48 @@ body.vista #guide, body.chatting #guide { display: none; }
 body.vista #minimap, body.arcading #minimap { display: none; }
 @media (max-width: 560px), (max-height: 520px) { #minimap { width: 84px; } }
 @media (max-width: 560px) { #guide { top: calc(104px + env(safe-area-inset-top, 0px)); } } /* 窄屏时引导框让开小地图 */
+
+/* 白先生的书架 */
+#reader { z-index: 40; }
+.rcard { position: relative; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); border: 3px solid var(--wood); outline: 2px solid var(--gold); outline-offset: -7px; border-radius: 12px; padding: 14px 16px; width: min(680px, 96vw); height: min(92vh, 900px); height: min(92dvh, 900px); box-sizing: border-box; }
+.rtop { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.rtop h3 { margin: 0; flex: 1; min-width: 0; color: var(--red); font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rtop button { border: none; background: none; font-size: 15px; color: var(--wood); padding: 4px 6px; }
+.rhint { color: #7a6a56; font-size: 14px; }
+.rbook { display: flex; flex-direction: column; gap: 3px; text-align: left; width: 100%; margin: 8px 0; padding: 12px 14px; background: var(--paper2); border: 2px solid var(--wood); border-radius: 10px; color: var(--ink); }
+.rbook b { font-size: 16px; color: var(--red); }
+.rauthor { font-size: 13px; color: #6a5a48; }
+.rintro { font-size: 14px; line-height: 1.6; }
+.rprog { font-size: 13px; color: var(--wood); font-weight: bold; margin-top: 4px; }
+.rnav { display: flex; gap: 6px; align-items: center; }
+.rnav button, .rnav select { border: 2px solid var(--wood); background: var(--paper2); border-radius: 8px; padding: 5px 10px; font-size: 14px; color: var(--ink); }
+.rnav select { flex: 1; min-width: 0; }
+.rnav button:disabled { opacity: .4; }
+.rmodes { display: flex; gap: 4px; margin: 8px 0 6px; }
+.rmodes button { flex: 1; border: 1px solid var(--wood); background: transparent; border-radius: 14px; padding: 3px 0; font-size: 13px; color: var(--wood); }
+.rmodes button.on { background: var(--wood); color: var(--paper); }
+.rbody { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; user-select: text; -webkit-user-select: text; overscroll-behavior: contain; padding-right: 4px; }
+.rlabel { font-size: 12px; font-weight: bold; color: var(--red); letter-spacing: 2px; margin: 14px 0 4px; }
+.rorig { font-family: "Songti SC", "STSong", "SimSun", "Noto Serif SC", serif; font-size: 17px; line-height: 1.9; margin: 4px 0; text-indent: 2em; }
+.rplain { font-size: 15px; line-height: 1.8; margin: 4px 0; text-indent: 2em; color: #3d3024; }
+.rnotes { background: rgba(217, 180, 74, .16); border-left: 3px solid var(--gold); border-radius: 6px; padding: 2px 10px 6px; margin-top: 12px; }
+.rnotes p { font-size: 14px; line-height: 1.7; margin: 4px 0; }
+.rnotes .rlabel { margin-top: 8px; }
+.rintro2 { background: var(--paper2); border-radius: 8px; padding: 6px 10px; font-size: 14px; line-height: 1.6; }
+.rintro2 summary { font-weight: bold; color: var(--wood); }
+.rintro2 p { margin: 6px 0; }
+.rperson::before { content: "· "; }
+.rend { text-align: center; color: var(--red); margin: 18px 0 6px; }
+.rask, .rcomments { border-top: 1px dashed rgba(107, 74, 42, .4); margin-top: 14px; }
+.ranswer { white-space: pre-wrap; font-size: 14px; line-height: 1.7; background: #fffaf0; border-radius: 8px; padding: 8px 10px; margin: 4px 0; }
+.ranswer.err { color: #8a6a5a; }
+.rform { display: flex; gap: 6px; margin: 6px 0 4px; }
+.rform input { flex: 1; min-width: 0; padding: 7px 9px; border: 2px solid var(--wood); border-radius: 8px; font-size: 16px; background: #fffaf0; }
+.rform button { border: 2px solid var(--wood); background: var(--paper2); border-radius: 8px; padding: 0 12px; font-size: 14px; }
+.rform button:disabled { opacity: .5; }
+.rnote { padding: 6px 0; border-bottom: 1px solid rgba(107, 74, 42, .15); }
+.rnote b { font-size: 13px; color: var(--wood); }
+.rnote p { margin: 3px 0 0; font-size: 14px; line-height: 1.6; word-break: break-word; }
+.rtime { font-size: 12px; color: #9a8a76; margin-left: 8px; }
+.rdel { float: right; border: none; background: none; font-size: 12px; color: #9a8a76; }
+.rnext { display: block; width: 100%; margin: 16px 0 8px; padding: 10px; border: 2px solid var(--wood); background: var(--paper2); border-radius: 10px; font-size: 15px; color: var(--ink); }

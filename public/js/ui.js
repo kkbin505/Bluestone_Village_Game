@@ -11,7 +11,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const RPS = { rock: '✊ 石头', scissors: '✌️ 剪刀', paper: '✋ 布' };
 const DICE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
-export function createUI({ S, send, onFx }) {
+export function createUI({ S, send, onFx, onLibrary }) {
   // ---------- 提示 ----------
   let toastTimer;
   function toast(text, ms = 2600) {
@@ -134,6 +134,12 @@ export function createUI({ S, send, onFx }) {
     D.pages = [].concat(typeof node.say === 'function' ? node.say(S.me, Date.now() + S.timeOffset) : node.say);
     D.page = 0;
     D.opts = node.opts || [{ text: '好', end: true }];
+    // 白先生的书架：刚打开对话时，在「离开」前加一个「借书」（委托进行到哪一步都能借）
+    if (!nodeId && npc.library) {
+      const i = D.opts.findIndex((o) => o.end);
+      D.opts = [...D.opts];
+      D.opts.splice(i < 0 ? D.opts.length : i, 0, { text: '📚 借书看看', library: true });
+    }
     $('dialog').classList.remove('hidden');
     showPage();
   }
@@ -173,6 +179,7 @@ export function createUI({ S, send, onFx }) {
       questToast(o.set);
     }
     if (o.ai) return startAI();
+    if (o.library) { closeDialog(); return onLibrary?.(); }
     if (o.act) { // 交给服务端处理（打卡、买汉堡），结果由 shopReply 显示在对话框里
       send({ t: 'shop', act: o.act });
       $('dopts').replaceChildren();

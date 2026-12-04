@@ -13,6 +13,7 @@ import { CUR_ICON, money } from '/shared/shop.js';
 import { createArcade } from './arcade.js';
 import { createGuide } from './guide.js';
 import { createMinimap } from './minimap.js';
+import { createReader } from './reader.js';
 
 const $ = (id) => document.getElementById(id);
 const SPEED = 64;
@@ -29,12 +30,13 @@ if (params.has('debug')) window.__S = S; // 调试用
 const renderer = createRenderer($('cv'));
 const net = createNet(onMsg, onStatus);
 const send = net.send;
-const ui = createUI({ S, send, onFx: (fx) => { if (fx === 'bark') dogBark(); } });
+const ui = createUI({ S, send, onFx: (fx) => { if (fx === 'bark') dogBark(); }, onLibrary: () => reader.open() });
+const reader = createReader({ S, send, toast: (t) => ui.toast(t) });
 const vista = createVista($('vistaCv'), S);
 const arcade = createArcade({ send, toast: ui.toast });
-const guide = createGuide({ S, send, toast: ui.toast, groundCanvas: renderer.groundCanvas, isBusy: () => arcade.isOpen() || vista.isOpen() });
+const guide = createGuide({ S, send, toast: ui.toast, groundCanvas: renderer.groundCanvas, isBusy: () => arcade.isOpen() || vista.isOpen() || reader.isOpen() });
 const minimap = createMinimap({ S, groundCanvas: renderer.groundCanvas, onOpen: () => guide.openMap() });
-const input = createInput({ onAction: interact, onChat: () => ui.openChat(), onEscape: (typing) => { ui.closeAll(); guide.closeMap(); if (!typing) leaveVista(); } });
+const input = createInput({ onAction: interact, onChat: () => { if (!reader.isOpen()) ui.openChat(); }, onEscape: (typing) => { ui.closeAll(); if (!typing) reader.close(); guide.closeMap(); if (!typing) leaveVista(); } });
 addEventListener('pointerdown', unlockAudio);
 addEventListener('keydown', unlockAudio);
 if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) document.body.classList.add('touch');
@@ -153,6 +155,7 @@ function onMsg(m) {
       break;
     case 'farm_log': ui.log([[m.text]], 'sys'); break;
     case 'ai': ui.aiReply(m); break;
+    case 'lib': case 'book': case 'book_notes': case 'book_ask': reader.onMsg(m); break;
     case 'coins': // 金穗到账：每天第一次进游戏、收菜
       S.me.coins = m.coins;
       playCoin();
@@ -244,7 +247,7 @@ function leaveVista() {
 }
 
 function interact() {
-  if (!S.me || arcade.isOpen() || guide.mapOpen()) return;
+  if (!S.me || arcade.isOpen() || guide.mapOpen() || reader.isOpen()) return;
   if (ui.dialogOpen()) return ui.advance();
   if (vista.isOpen()) return leaveVista();
   if (S.me.seat) return standUp();
@@ -320,7 +323,7 @@ function frame(now) {
 
 function update(dt, now) {
   const me = S.me;
-  const [vx, vy] = ui.busy() || vista.isOpen() || arcade.isOpen() || guide.mapOpen() ? [0, 0] : input.vector();
+  const [vx, vy] = ui.busy() || reader.isOpen() || vista.isOpen() || arcade.isOpen() || guide.mapOpen() ? [0, 0] : input.vector();
   const want = !!(vx || vy);
   if (want && me.seat) standUp();
   if (want && S.fishing) { S.fishing = null; send({ t: 'fish_cancel' }); } // 走开就收竿

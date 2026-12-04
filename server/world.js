@@ -9,6 +9,7 @@ import { createFarm } from './farm.js';
 import { createChatLog } from './chatlog.js';
 import { createShop } from './shop.js';
 import { createForage } from './forage.js';
+import { createLibrary } from './library.js';
 
 export const EMOTES = ['👋', '🙏', '😄', '❤️', '😳', '💢', '❓', '🎵', '🍵', '💤'];
 const NEAR = 15 * TILE;
@@ -53,6 +54,7 @@ export function createWorld(server, { ai }) {
   const sendProfileLater = (c) => broadcast(profileMsg(c.p));
   const shop = createShop({ broadcast, sendProfile: (c) => broadcast(profileMsg(c.p)) });
   const chatlog = createChatLog();
+  const library = createLibrary({ ai, clean, getConns: () => online.values() });
 
   server.on('upgrade', (req, socket, head) => {
     const reject = (code) => { socket.write(`HTTP/1.1 ${code}\r\n\r\n`); socket.destroy(); };
@@ -220,6 +222,8 @@ export function createWorld(server, { ai }) {
         if (m.act === 'burger') return shop.handle(c, m);
         if (m.act === 'sell_herbs' || m.act === 'sell_fish') return forage.sell(c, m);
         return;
+      case 'lib': case 'book_open': case 'book_page': case 'book_close': case 'book_note': case 'book_unnote': case 'book_ask':
+        return library.handle(c, m);
       case 'herb_pick': if (!c.seat) forage.pickHerb(c, m); return;
       case 'fish_cast': return forage.cast(c, m);
       case 'fish_hook': forage.hook(c); sendProfileLater(c); return;

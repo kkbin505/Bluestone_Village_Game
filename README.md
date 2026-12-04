@@ -84,6 +84,7 @@ npm start
 server/   index.js 路由 · auth.js 邀请与会话 · world.js 多人同步 · minigame.js 茶桌小游戏 · npcAi.js AI 闲聊 · db.js 存储
 shared/   map.js 村庄地图 · characters.js 角色 · npcs.js NPC 与对话（前后端共用）
 public/   index.html 游戏 · join.html 入村 · admin.html 管理 · js/ 渲染、输入、联网、界面
+books/    白先生书架上的书（一本书一个 .txt，格式见 fusheng-1.txt 开头的说明；放进来重启服务器即上架）
 deploy/   Dockerfile · docker-compose.yml · Caddyfile
 ```
 

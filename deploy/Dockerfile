@@ -6,5 +6,6 @@ RUN npm ci --omit=dev
 COPY server ./server
 COPY shared ./shared
 COPY public ./public
+COPY books ./books
 EXPOSE 3000
 CMD ["node", "server/index.js"]
