@@ -10,6 +10,7 @@ import { createVista } from './vista.js';
 import { unlockAudio, playBark } from './audio.js';
 import { createArcade } from './arcade.js';
 import { createGuide } from './guide.js';
+import { createMinimap } from './minimap.js';
 
 const $ = (id) => document.getElementById(id);
 const SPEED = 64;
@@ -30,6 +31,7 @@ const ui = createUI({ S, send, onFx: (fx) => { if (fx === 'bark') dogBark(); } }
 const vista = createVista($('vistaCv'), S);
 const arcade = createArcade({ send, toast: ui.toast });
 const guide = createGuide({ S, send, toast: ui.toast, groundCanvas: renderer.groundCanvas, isBusy: () => arcade.isOpen() || vista.isOpen() });
+const minimap = createMinimap({ S, groundCanvas: renderer.groundCanvas, onOpen: () => guide.openMap() });
 const input = createInput({ onAction: interact, onChat: () => ui.openChat(), onEscape: (typing) => { ui.closeAll(); guide.closeMap(); if (!typing) leaveVista(); } });
 addEventListener('pointerdown', unlockAudio);
 addEventListener('keydown', unlockAudio);
@@ -340,6 +342,7 @@ function update(dt, now) {
 
   if (ui.dialogOpen()) guide.event('talk');
   guide.update(now);
+  minimap.update(now);
 
   // 交互目标
   S.target = ui.dialogOpen() ? null : findTarget();

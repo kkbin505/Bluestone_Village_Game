@@ -229,3 +229,7 @@ body.vista #guide, body.chatting #guide { display: none; }
 /* 地图按钮放右上角，不和摇杆挤 */
 #buttons #btnMap { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 10px; width: 42px; height: 42px; font-size: 18px; }
 body.vista #btnMap { display: none; }
+/* 常驻小地图：在地图按钮下面 */
+#minimap { position: fixed; top: calc(58px + env(safe-area-inset-top, 0px)); right: 10px; width: 120px; aspect-ratio: 60 / 62; border: 2px solid var(--gold); border-radius: 8px; background: rgba(30, 22, 14, .7); box-shadow: 0 2px 6px rgba(0, 0, 0, .35); opacity: .92; cursor: pointer; z-index: 5; }
+body.vista #minimap, body.arcading #minimap { display: none; }
+@media (max-width: 560px), (max-height: 520px) { #minimap { width: 84px; } }
