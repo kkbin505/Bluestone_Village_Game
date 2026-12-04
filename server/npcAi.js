@@ -1,7 +1,9 @@
 // NPC AI 闲聊：支持 OpenAI、通义千问（DashScope OpenAI 兼容接口）和 Claude（server/claudeAi.js）
 import { WORLD_LORE } from '../shared/npcs.js';
 import { charById } from '../shared/characters.js';
-import { createClaude, CLAUDE_DEFAULT_MODEL } from './claudeAi.js';
+
+// Claude 默认用最便宜的 Haiku 5.5；SDK 只在配置了 Claude 密钥后才加载，没装也不影响开服
+const CLAUDE_DEFAULT_MODEL = 'claude-haiku-5-5';
 
 const PRESETS = {
   openai: {
@@ -33,11 +35,14 @@ export function createAI(env = process.env) {
   const claudeKey = env.CLAUDE_API_KEY || env.ANTHROPIC_API_KEY;
   if (claudeKey) {
     const model = env.CLAUDE_MODEL || CLAUDE_DEFAULT_MODEL;
-    const claude = createClaude({ apiKey: claudeKey, model });
+    let claude; // 第一次用到时再加载 SDK
     // Claude 的 system 单独传，messages 只含 user / assistant
     providers.push({
       name: 'claude', label: 'Claude', model,
-      call: ([sys, ...rest]) => claude.reply(sys.content, rest),
+      async call([sys, ...rest]) {
+        claude ||= (await import('./claudeAi.js')).createClaude({ apiKey: claudeKey, model });
+        return claude.reply(sys.content, rest);
+      },
     });
   }
   // 主用方排在最前，其余作为失败时的备用
@@ -83,7 +88,8 @@ export function createAI(env = process.env) {
       npc.persona,
       `世界设定：${WORLD_LORE}`,
       `正在和你说话的是一位名叫「${player.name}」的${role}。`,
-      `要求：始终用简体中文、以角色口吻回答，口语化，每次不超过 ${limit} 个字；不要提及自己是 AI 或模型；遇到现代事物时用古人的好奇口吻回应；不输出任何不适宜的内容。`,
+      `要求：始终用简体中文、以角色口吻回答，口语化，每次不超过 ${limit} 个字（人设里定了更短的字数或只能用叫声回应的，以人设为准）；不要提及自己是 AI 或模型；遇到现代事物时用古人的好奇口吻回应；不输出任何不适宜的内容。`,
+      '关于村里的玩法、价格和规则，只按人设和世界设定里写的回答，不知道就说不清楚，不要编造；不提供、不推荐任何游戏或文件的下载来源。',
       opts.context || '',
     ].filter(Boolean).join('\n');
     const messages = [{ role: 'system', content: system }, ...hist, { role: 'user', content: text }];

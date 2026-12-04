@@ -140,6 +140,12 @@ export function createUI({ S, send, onFx, onLibrary }) {
       D.opts = [...D.opts];
       D.opts.splice(i < 0 ? D.opts.length : i, 0, { text: '📚 借书看看', library: true });
     }
+    // 开了 AI 的 NPC：刚打开对话时，自动在「离开」前面加一个「闲聊几句」（节点里已经有就不加）
+    if (!nodeId && npc.ai && S.ai && !D.opts.some((o) => o.ai)) {
+      const i = D.opts.findIndex((o) => o.end);
+      D.opts = [...D.opts];
+      D.opts.splice(i < 0 ? D.opts.length : i, 0, { text: '闲聊几句', ai: true });
+    }
     $('dialog').classList.remove('hidden');
     showPage();
   }
@@ -205,7 +211,7 @@ export function createUI({ S, send, onFx, onLibrary }) {
     $('dmore').classList.add('hidden');
     $('dtext').textContent = `（想跟${D.npc.name}聊些什么？）`;
     const back = el('button', '', '返回');
-    back.onclick = (e) => { e.stopPropagation(); openDialog(D.npc, 'start'); };
+    back.onclick = (e) => { e.stopPropagation(); openDialog(D.npc); };
     const bye = el('button', '', '告辞');
     bye.onclick = (e) => { e.stopPropagation(); closeDialog(); };
     $('dopts').replaceChildren(back, bye);

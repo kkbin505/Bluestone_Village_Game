@@ -92,6 +92,7 @@ export function createWorld(server, { ai }) {
 
     c.send({
       t: 'welcome', time: Date.now(), ai: ai.enabled, emotes: EMOTES,
+      mayor: p.id === data.invites[data.adminInvite]?.playerId, // 村长：显示「回管理页」按钮
       farm: farm.snapshot(), herbs: forage.snapshot(),
       fishing: [...online.values()].filter((o) => o.fish).map((o) => [o.p.id, o.fish.spot.id]),
       you: { id: p.id, name: p.name, charId: p.charId, sign: p.sign, stats: p.stats, harvest: p.harvest, burgers: p.burgers, caught: p.caught, coins: p.coins || 0, bag: p.bag || {}, flags: p.flags || {}, x, y, dir: c.dir },

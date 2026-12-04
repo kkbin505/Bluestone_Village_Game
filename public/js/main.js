@@ -40,6 +40,17 @@ const input = createInput({ onAction: interact, onChat: () => { if (!reader.isOp
 addEventListener('pointerdown', unlockAudio);
 addEventListener('keydown', unlockAudio);
 if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) document.body.classList.add('touch');
+// iOS Safari 不理会 user-scalable=no：一手按方向键、一手按 A/B 会被当成两指捏合，快速连点按钮会被当成双击放大，
+// 画面就突然放大，要转一下屏才恢复。这里把缩放手势都拦下来。
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+let lastTap = 0;
+document.addEventListener('touchend', (e) => { // 只拦手柄和画面上的连点（这些按键用 pointer 事件，不靠 click）
+  if (!e.target.closest?.('.ar-pad, .ar-screen canvas, #stick')) return;
+  const now = e.timeStamp;
+  if (now - lastTap < 400) e.preventDefault();
+  lastTap = now;
+}, { passive: false });
 
 let started = false;
 function onStatus(s) {
@@ -64,6 +75,7 @@ function onMsg(m) {
       S.others.clear(); S.seats.clear();
       for (const p of m.players) { setPerson(p); if (p.seat) S.seats.set(p.seat, p.id); }
       $('meBtn').textContent = S.me.name;
+      $('adminBtn').classList.toggle('hidden', !m.mayor);
       updateCount();
       if (!started) {
         started = true;
