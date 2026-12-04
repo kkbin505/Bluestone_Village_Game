@@ -25,6 +25,16 @@ app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' });
   next();
 });
+// 管理页只给内网（Tailscale）用：经 Cloudflare 进来的请求一律带 Cf-Connecting-Ip，看到就当公网，管理路径直接 404。
+// 想放开公网访问可设 ADMIN_PUBLIC=1。
+const ADMIN_PATH = /^\/+(admin|api\/+admin)/i;
+app.use((req, res, next) => {
+  if (process.env.ADMIN_PUBLIC === '1' || !req.headers['cf-connecting-ip']) return next();
+  let p = req.path;
+  try { p = decodeURIComponent(p); } catch { /* 坏编码按原样判断 */ }
+  if (ADMIN_PATH.test(p)) return res.status(404).end();
+  next();
+});
 
 const server = http.createServer(app);
 const ai = createAI();
