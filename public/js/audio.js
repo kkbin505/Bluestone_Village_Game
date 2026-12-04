@@ -9,6 +9,11 @@ export function unlockAudio() {
   } catch { /* 不支持就算了 */ }
 }
 
+export function getAudioContext() {
+  unlockAudio();
+  return ac;
+}
+
 export function startWaves() {
   if (!ac || nodes) return;
   const len = ac.sampleRate * 6;

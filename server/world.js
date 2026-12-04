@@ -15,7 +15,7 @@ export function createWorld(server, { ai }) {
   const online = new Map();    // playerId -> conn
   const seatOwner = new Map(); // seatId -> playerId
 
-  const pub = (c) => ({ id: c.p.id, name: c.p.name, charId: c.p.charId, sign: c.p.sign, stats: c.p.stats, x: c.x, y: c.y, dir: c.dir, moving: c.moving, seat: c.seat });
+  const pub = (c) => ({ id: c.p.id, name: c.p.name, charId: c.p.charId, sign: c.p.sign, stats: c.p.stats, x: c.x, y: c.y, dir: c.dir, moving: c.moving, seat: c.seat, status: c.status });
   const broadcast = (msg, except) => {
     const s = JSON.stringify(msg);
     for (const c of online.values()) if (c !== except && c.ws.readyState === 1) c.ws.send(s);
@@ -68,7 +68,7 @@ export function createWorld(server, { ai }) {
     let x = p.x ?? SPAWN.x, y = p.y ?? SPAWN.y;
     if (isBlocked(x, y)) ({ x, y } = SPAWN);
     const c = {
-      ws, p, x, y, dir: p.dir ?? 3, moving: false, seat: null, dirty: false,
+      ws, p, x, y, dir: p.dir ?? 3, moving: false, seat: null, status: '', dirty: false,
       lastMove: Date.now(), lastChat: 0, lastEmote: 0, bucket: 40, bucketAt: Date.now(),
       send: (m) => ws.readyState === 1 && ws.send(JSON.stringify(m)),
     };
@@ -170,6 +170,13 @@ export function createWorld(server, { ai }) {
         c.p.sign = clean(m.text, 30);
         save();
         broadcast({ t: 'profile', id: c.p.id, sign: c.p.sign, stats: c.p.stats });
+        return;
+      }
+      case 'status': { // 'game' = 正在玩游戏机
+        const s = m.s === 'game' ? 'game' : '';
+        if (s === (c.status || '')) return;
+        c.status = s;
+        broadcast({ t: 'status', id: c.p.id, s });
         return;
       }
       case 'flag': {

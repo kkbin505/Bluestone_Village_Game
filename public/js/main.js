@@ -7,6 +7,7 @@ import { createNet } from './net.js';
 import { createUI } from './ui.js';
 import { createVista } from './vista.js';
 import { unlockAudio } from './audio.js';
+import { createArcade } from './arcade.js';
 
 const $ = (id) => document.getElementById(id);
 const SPEED = 64;
@@ -24,6 +25,7 @@ const net = createNet(onMsg, onStatus);
 const send = net.send;
 const ui = createUI({ S, send });
 const vista = createVista($('vistaCv'), S);
+const arcade = createArcade({ send, toast: ui.toast });
 const input = createInput({ onAction: interact, onChat: () => ui.openChat(), onEscape: (typing) => { ui.closeAll(); if (!typing) leaveVista(); } });
 addEventListener('pointerdown', unlockAudio);
 addEventListener('keydown', unlockAudio);
@@ -112,6 +114,13 @@ function onMsg(m) {
       if (p) { p.sign = m.sign; p.stats = m.stats; }
       break;
     }
+    case 'status': {
+      const p = m.id === S.me.id ? S.me : S.others.get(m.id);
+      if (!p) break;
+      if (m.s === 'game' && p !== S.me && p.status !== 'game') ui.log([[`🎮 ${p.name} 在游艺坊玩起了游戏机`]], 'sys');
+      p.status = m.s;
+      break;
+    }
     case 'ai': ui.aiReply(m); break;
     case 'game': ui.onGame(m); break;
     case 'game_public':
@@ -136,12 +145,13 @@ function findTarget() {
   };
   for (const n of S.npcs) consider('npc', n.npc, n.x, n.y, 28, -6);
   for (const ex of map.examines) consider('examine', ex, ex.x, ex.y, 26);
+  for (const a of map.arcades) consider('arcade', { ...a, name: '游戏机' }, a.x, a.y, 20, -4);
   for (const s of map.seats) if (!S.seats.has(s.id)) consider('seat', s, s.x, s.y, 22, 4);
   for (const p of S.others.values()) consider('player', p, p.x, p.y, 24, 2);
   return best;
 }
 
-const ACTION_LABEL = { npc: '对话', examine: '查看', seat: '坐下', player: '招呼' };
+const ACTION_LABEL = { npc: '对话', examine: '查看', seat: '坐下', player: '招呼', arcade: '玩游戏' };
 const actionLabel = (t) => (t.kind === 'examine' && t.ref.vista ? '眺望' : t.kind === 'seat' && t.ref.view ? '看海' : ACTION_LABEL[t.kind]);
 const seatName = (s) => (s.table ? '茶桌' : s.view ? '观日长椅' : '长椅');
 
@@ -152,7 +162,7 @@ function leaveVista() {
 }
 
 function interact() {
-  if (!S.me) return;
+  if (!S.me || arcade.isOpen()) return;
   if (ui.dialogOpen()) return ui.advance();
   if (vista.isOpen()) return leaveVista();
   if (S.me.seat) return standUp();
@@ -160,6 +170,7 @@ function interact() {
   if (!t) return;
   if (t.kind === 'npc') ui.openDialog(t.ref);
   else if (t.kind === 'examine' && t.ref.vista) vista.open();
+  else if (t.kind === 'arcade') arcade.open();
   else if (t.kind === 'examine') ui.openExamine(t.ref);
   else if (t.kind === 'seat') send({ t: 'sit', seat: t.ref.id });
   else if (t.kind === 'player') ui.openPlayerMenu(t.ref);
@@ -195,14 +206,15 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   update(dt, now);
-  if (vista.isOpen()) vista.draw(now);
+  if (arcade.isOpen()) { /* 游戏机全屏时不画村子，省电 */ }
+  else if (vista.isOpen()) vista.draw(now);
   else renderer.draw(S, now);
   requestAnimationFrame(frame);
 }
 
 function update(dt, now) {
   const me = S.me;
-  const [vx, vy] = ui.busy() || vista.isOpen() ? [0, 0] : input.vector();
+  const [vx, vy] = ui.busy() || vista.isOpen() || arcade.isOpen() ? [0, 0] : input.vector();
   const moving = !!(vx || vy);
   if (moving && me.seat) standUp();
   if (!me.seat) {

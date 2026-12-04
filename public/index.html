@@ -56,6 +56,36 @@
 </div>
 
 <div id="card" class="modal hidden"></div>
+
+<div id="arcade" class="hidden">
+  <div class="ar-top">
+    <div id="arTitle" class="ar-title">游艺坊</div>
+    <button id="arLib" title="游戏库">📂</button>
+    <button id="arSave" title="存档">💾</button>
+    <button id="arLoad" title="读档">📥</button>
+    <button id="arReset" title="从头开始">⟲</button>
+    <button id="arSound" title="声音">🔊</button>
+    <button id="arClose" title="离开 (Esc)">✕</button>
+  </div>
+  <div class="ar-screen">
+    <canvas id="arCv" width="256" height="240"></canvas>
+    <div id="arMsg"></div>
+    <div id="arLibPanel" class="hidden">
+      <h3>游艺坊 · 卡带架</h3>
+      <button id="arPick" class="ar-pick">＋ 放入卡带（.nes / .zip）</button>
+      <div id="arList"></div>
+      <p class="ar-note">卡带只在你自己的设备上运行，不会上传。请只使用你有合法副本的游戏，或作者允许自由分发的自制游戏。</p>
+      <button id="arBack" class="hidden">继续当前游戏</button>
+    </div>
+  </div>
+  <div class="ar-pad">
+    <div id="arDpad" class="ar-dpad"><i class="u">▲</i><i class="d">▼</i><i class="l">◀</i><i class="r">▶</i></div>
+    <div class="ar-mid"><button data-btn="SELECT">SELECT</button><button data-btn="START">START</button></div>
+    <div class="ar-ab"><button data-btn="B" class="b">B</button><button data-btn="A" class="a">A</button></div>
+  </div>
+  <div class="ar-keys">键盘：方向键 / WASD 移动 · J 或 Z = B · K 或 X = A · 回车 = START · Shift = SELECT · Esc 离开</div>
+  <input type="file" id="arFile" hidden>
+</div>
 <div id="toast"></div>
 
 <script type="module" src="/js/main.js"></script>

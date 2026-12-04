@@ -192,13 +192,19 @@ export function createRenderer(canvas) {
     // 名字、气泡、表情
     const heads = [];
     for (const n of S.npcs) if (n.npc.kind !== 'cat') heads.push({ x: n.x, y: n.y, name: n.npc.name, color: '#ffe08a' });
-    for (const p of S.others.values()) heads.push({ x: p.x, y: p.y + (p.seat ? 2 : 0), name: p.name, color: '#ffffff', id: p.id });
-    heads.push({ x: me.x, y: me.y + (me.seat ? 2 : 0), name: me.name, color: '#a8f0a0', id: me.id });
+    for (const p of S.others.values()) heads.push({ x: p.x, y: p.y + (p.seat ? 2 : 0), name: p.name, color: '#ffffff', id: p.id, status: p.status });
+    heads.push({ x: me.x, y: me.y + (me.seat ? 2 : 0), name: me.name, color: '#a8f0a0', id: me.id, status: me.status });
     for (const h of heads) {
       const [sx, sy] = toScreen(h.x, h.y - 24);
       if (sx < -200 || sy < -200 || sx > canvas.width + 200 || sy > canvas.height + 200) continue;
       label(sx, sy, h.name, h.color);
       let top = sy - 12 * dpr;
+      if (h.status === 'game') {
+        ctx.font = `${Math.round(14 * dpr)}px sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText('🎮', sx, top + 2 * dpr);
+        top -= 16 * dpr;
+      }
       const b = h.id && S.bubbles.get(h.id);
       if (b && b.until > now) top = bubble(sx, top + 4 * dpr, b.text, Math.min(1, (b.until - now) / 400));
       const em = h.id && S.emoteFx.get(h.id);

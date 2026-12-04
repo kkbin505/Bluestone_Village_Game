@@ -23,7 +23,7 @@ export const riverX = (y) => 44 + Math.round(Math.sin(y / 5) * 1.4);
 // NPC 站位（格子坐标），供地图预留空地
 export const SPOTS = {
   tea: [14, 12], doc: [20, 12], teacher: [41, 12], laundry: [42, 30], story: [33, 37],
-  catBamboo: [54, 7], catHome: [41, 31], fisher: [34, 55],
+  catBamboo: [54, 7], catHome: [41, 31], fisher: [34, 55], arcade: [36, 52],
 };
 export const KID_PATH = [[26, 16], [26, 20], [33, 20], [33, 16]];
 
@@ -40,7 +40,7 @@ function build() {
     solid.push(new Array(W).fill(false));
     used.push(new Array(W).fill(false));
   }
-  const objects = [], decor = [], seats = [], examines = [], lights = [];
+  const objects = [], decor = [], seats = [], examines = [], lights = [], arcades = [];
   const inb = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
   const each = (x0, y0, x1, y1, fn) => {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inb(x, y)) fn(x, y);
@@ -166,6 +166,16 @@ function build() {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (ground[y][x] === GR.SAND && (x * 13 + y * 7) % 11 === 0) decor.push({ kind: 'shell', tx: x, ty: y });
   }
+  // —— 游艺坊：村口往南的路边，门前木台上摆着几台游戏机 ——
+  house(32, 46, 8, 4, 'arcade', '游');
+  fill(31, 50, 40, 52, GR.WOOD);
+  [32, 34, 38, 40].forEach((x, i) => {
+    obj('arcade', x, 50, 1, 1, { id: 'a' + (i + 1) });
+    arcades.push({ id: 'a' + (i + 1), x: x * TILE + 8, y: 51 * TILE + 6 });
+    lights.push({ x: x * TILE + 8, y: 50 * TILE - 6, r: 30 });
+  });
+  lights.push({ x: 34 * TILE, y: 47 * TILE, r: 40 }, { x: 39 * TILE, y: 47 * TILE, r: 40 });
+
   // 村子与海边之间的一排树
   for (let x = 2; x < W - 2; x++) for (const y of [43, 44]) if (!used[y][x]) obj('tree', x, y, 1, 1, { v: (x + y) % 3 });
 
@@ -196,7 +206,7 @@ function build() {
     else if (r < 0.17 && !used[y][x]) decor.push({ kind: 'flower', tx: x, ty: y, c: Math.floor(rnd() * 4) });
   }
 
-  return { ground, solid, objects, decor, seats, examines, lights };
+  return { ground, solid, objects, decor, seats, examines, lights, arcades };
 }
 
 // 脚底碰撞盒（px, py 为脚底中心）
