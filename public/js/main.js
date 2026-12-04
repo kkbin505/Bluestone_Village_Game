@@ -7,7 +7,8 @@ import { createInput } from './input.js';
 import { createNet } from './net.js';
 import { createUI } from './ui.js';
 import { createVista } from './vista.js';
-import { unlockAudio, playBark } from './audio.js';
+import { unlockAudio, playBark, playCoin, playChomp } from './audio.js';
+import { CUR_ICON, money } from '/shared/shop.js';
 import { createArcade } from './arcade.js';
 import { createGuide } from './guide.js';
 import { createMinimap } from './minimap.js';
@@ -129,7 +130,7 @@ function onMsg(m) {
     }
     case 'profile': {
       const p = m.id === S.me.id ? S.me : S.others.get(m.id);
-      if (p) { p.sign = m.sign; p.stats = m.stats; p.harvest = m.harvest; }
+      if (p) { p.sign = m.sign; p.stats = m.stats; p.harvest = m.harvest; p.burgers = m.burgers; }
       break;
     }
     case 'status': {
@@ -150,6 +151,15 @@ function onMsg(m) {
       break;
     case 'farm_log': ui.log([[m.text]], 'sys'); break;
     case 'ai': ui.aiReply(m); break;
+    case 'coins': // 每天第一次进游戏送的金穗
+      S.me.coins = m.coins;
+      playCoin();
+      ui.toast(`${CUR_ICON} 今日进村礼：+${money(m.gained)}（现在有 ${money(m.coins)}）`, 4000);
+      break;
+    case 'shop':
+      if (m.ate) playChomp();
+      ui.shopReply(m);
+      break;
     case 'game': ui.onGame(m); break;
     case 'game_public':
       ui.log([[`🍵 ${m.text}`]], 'sys');

@@ -3,6 +3,7 @@ import { charById } from '/shared/characters.js';
 import { seatById } from '/shared/map.js';
 import { CROPS, MAX_PLOTS, stage, isRipe, yieldOf, canHarvest, othersMayPickAt, dayKey, fmtDur, fmtHour } from '/shared/farm.js';
 import { charSheet, FW } from './sprites.js';
+import { CUR_ICON, money } from '/shared/shop.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -129,7 +130,7 @@ export function createUI({ S, send, onFx }) {
     portrait(npc.look);
     const id = nodeId || (npc.entry.find(flagsOk) || npc.entry.at(-1)).go;
     const node = npc.nodes[id];
-    D.pages = [].concat(node.say);
+    D.pages = [].concat(typeof node.say === 'function' ? node.say(S.me, Date.now() + S.timeOffset) : node.say);
     D.page = 0;
     D.opts = node.opts || [{ text: '好', end: true }];
     $('dialog').classList.remove('hidden');
@@ -171,6 +172,13 @@ export function createUI({ S, send, onFx }) {
       questToast(o.set);
     }
     if (o.ai) return startAI();
+    if (o.act) { // 交给服务端处理（打卡、买汉堡），结果由 shopReply 显示在对话框里
+      send({ t: 'shop', act: o.act });
+      $('dopts').replaceChildren();
+      $('dmore').classList.add('hidden');
+      $('dtext').textContent = '……';
+      return;
+    }
     if (o.end) return closeDialog();
     if (o.go) openDialog(D.npc, o.go);
   }
@@ -205,6 +213,15 @@ export function createUI({ S, send, onFx }) {
     $('dtext').textContent = `你：${text}\n\n${D.npc.name}：……`;
     send({ t: 'ai', npc: D.npc.id, text });
   };
+  function shopReply(m) {
+    S.me.coins = m.coins;
+    if (D.npc?.id !== 'burger') return;
+    D.pages = [m.text];
+    D.page = 0;
+    D.opts = D.npc.nodes.start.opts;
+    showPage();
+  }
+
   function aiReply(m) {
     D.waiting = false;
     if (!D.ai || D.npc?.id !== m.npc) return;
@@ -253,6 +270,7 @@ export function createUI({ S, send, onFx }) {
     info.appendChild(el('div', 'stats', `茶桌战绩：胜 ${st.w} · 负 ${st.l} · 平 ${st.d}`));
     const hv = Object.entries(p.harvest || {}).filter(([k, n]) => CROPS[k] && n > 0);
     info.appendChild(el('div', 'stats', `菜园收成：${hv.length ? hv.map(([k, n]) => `${CROPS[k].icon}×${n}`).join(' ') : '还没有'}`));
+    info.appendChild(el('div', 'stats', (isMe ? `钱袋：${CUR_ICON} ${money(S.me.coins || 0)} · ` : '') + `吃过汉堡：🍔 ${p.burgers || 0} 个`));
     if (isMe) {
       const f = el('form', 'sign');
       const inp = el('input'); inp.maxLength = 30; inp.placeholder = '写一句签名…'; inp.value = p.sign || '';
@@ -430,5 +448,5 @@ export function createUI({ S, send, onFx }) {
   $('btnEmote').onclick = openEmotes;
   $('meBtn').onclick = () => openCard(S.me);
 
-  return { toast, log, openChat, openDialog, openExamine, openPlot, advance, aiReply, openPlayerMenu, openCard, onGame, refreshGame, closeAll, busy, dialogOpen: () => !!D.npc };
+  return { toast, log, openChat, openDialog, openExamine, openPlot, advance, aiReply, shopReply, openPlayerMenu, openCard, onGame, refreshGame, closeAll, busy, dialogOpen: () => !!D.npc };
 }

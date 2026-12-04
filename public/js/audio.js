@@ -42,6 +42,37 @@ function woof(t, vol) {
   n.start(t);
 }
 
+// 领金穗：两声清脆的“叮叮”
+export function playCoin() {
+  if (!ac || ac.state !== 'running') return;
+  const t0 = ac.currentTime + 0.02;
+  [[1568, 0], [2093, 0.09]].forEach(([f, dt]) => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0 + dt);
+    g.gain.exponentialRampToValueAtTime(0.25, t0 + dt + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.35);
+    o.connect(g).connect(ac.destination);
+    o.start(t0 + dt); o.stop(t0 + dt + 0.4);
+  });
+}
+
+// 吃汉堡：三口“啊呜”的咀嚼声（低通噪声短脉冲）
+export function playChomp() {
+  if (!ac || ac.state !== 'running') return;
+  const t0 = ac.currentTime + 0.02;
+  for (const dt of [0, 0.22, 0.44]) {
+    const t = t0 + dt, len = Math.floor(ac.sampleRate * 0.09);
+    const b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+    const n = ac.createBufferSource(); n.buffer = b;
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900 + Math.random() * 300;
+    const g = ac.createGain(); g.gain.value = 0.6;
+    n.connect(f).connect(g).connect(ac.destination);
+    n.start(t);
+  }
+}
+
 export function getAudioContext() {
   unlockAudio();
   return ac;

@@ -1,10 +1,11 @@
 // NPC 定义：站位、外观、分支对话、AI 人设
 import { SPOTS, KID_PATH, TILE, mulberry } from './map.js';
+import { SHOP_NAME, DAILY_COINS, BURGER_PRICE, CUR, money } from './shop.js';
 
 // 可由客户端设置的剧情标记（服务端白名单）
 export const FLAGS = ['book_taken', 'book_delivered', 'book_done', 'cat_quest', 'cat_found', 'cat_done', 'riddle1', 'riddle2', 'guide_done'];
 
-export const WORLD_LORE = '青石村是一座依山傍海的古风小村，村中有老槐树广场、古井、茶馆、药铺、私塾、河东竹林和荷塘，村口立着牌坊；出村往南是海，有沙滩、栈桥和能看落日的观日崖。村民淳朴好客，这里没有打打杀杀，大家喝茶聊天、互帮互助。村西有一片菜园，村民各自种几畦菜，菜种下三天就熟，每天下午五点竹管会自动给整片菜园浇水。';
+export const WORLD_LORE = '青石村是一座依山傍海的古风小村，村中有老槐树广场、古井、茶馆、药铺、私塾、河东竹林和荷塘，村口立着牌坊；出村往南是海，有沙滩、栈桥和能看落日的观日崖。村民淳朴好客，这里没有打打杀杀，大家喝茶聊天、互帮互助。村西有一片菜园，村民各自种几畦菜，菜种下三天就熟，每天下午五点竹管会自动给整片菜园浇水。村口往南的路西边新开了一家' + SHOP_NAME + '，掌柜王大勺从海那边学来了做汉堡的手艺，' + money(BURGER_PRICE) + '一个汉堡。村里用「' + CUR + '」当钱，每天头一回进村，村里都会送每人 ' + money(DAILY_COINS) + '。';
 
 const at = ([x, y]) => ({ x: x * TILE + 8, y: (y + 1) * TILE - 3 });
 
@@ -17,7 +18,7 @@ export const NPCS = [
     nodes: {
       start: { say: ['哟，客官来啦！本店的「青石云雾」可是村里一绝。', '坐下喝杯茶？两人对坐茶桌，还能猜拳掷骰子解解闷。'], opts: [{ text: '小游戏怎么玩？', go: 'howto' }, { text: '村里有什么新鲜事？', go: 'news' }, { text: '闲聊几句', ai: true }, { text: '告辞', end: true }] },
       howto: { say: ['找个朋友，你俩各坐一张茶桌的两边。', '坐下后屏幕上会出现茶桌牌子，点「猜拳」或「掷骰」就能邀对方来一局。输赢都记在名帖上，图个乐呵。'], opts: [{ text: '明白了', go: 'start' }] },
-      news: { say: ['桂花婶家的猫又跑丢了，一大早就在河边念叨。', '私塾的白先生好像也缺个跑腿的。', '对了，出了村口一直往南就是海。西边的观日崖看落日，美得叫人说不出话。', '路边新开了家游艺坊，听说机子里能玩 FC 游戏，年轻人都爱往那儿跑。', '村西头那片菜园谁都能去种。三天就熟，下午五点竹管还会自己浇水——不过亲手浇过的菜，收得更多。'], opts: [{ text: '多谢', end: true }] },
+      news: { say: ['桂花婶家的猫又跑丢了，一大早就在河边念叨。', '私塾的白先生好像也缺个跑腿的。', '对了，出了村口一直往南就是海。西边的观日崖看落日，美得叫人说不出话。', '路边新开了家游艺坊，听说机子里能玩 FC 游戏，年轻人都爱往那儿跑。', '村西头那片菜园谁都能去种。三天就熟，下午五点竹管还会自己浇水——不过亲手浇过的菜，收得更多。', '游艺坊对面开了家汉堡铺，王大勺那小子做的「汉堡」，两片面饼夹着肉，倒也新鲜。'], opts: [{ text: '多谢', end: true }] },
     },
   },
   {
@@ -62,6 +63,24 @@ export const NPCS = [
       wait: { say: ['团子找着了吗？河东竹林，过了桥往北。'], opts: [{ text: '这就去', end: true }] },
       back: { say: ['团子！你可算回来了！', '多亏了你。来，尝尝婶做的桂花糕——下回来，婶还给你留。'], opts: [{ text: '谢谢婶', set: 'cat_done', end: true }] },
       after: { say: ['团子吃饱了又在晒太阳呢。有空常来坐坐。'], opts: [{ text: '好嘞', end: true }] },
+    },
+  },
+  {
+    id: 'burger', name: '王大勺', title: '汉堡铺掌柜', ...at(SPOTS.burger), dir: 0,
+    look: { skin: '#eab48a', hair: '#2a2a2a', style: 'cap', robe: '#c0392b', robe2: '#f6f0e2', belt: '#f2c14e', acc: 'none' },
+    entry: [{ go: 'start' }],
+    nodes: {
+      // say 可以是函数：每次打开对话时按玩家当前的金穗生成
+      start: {
+        say: (me) => [
+          `欢迎光临${SHOP_NAME}！这手艺我是跟海那边的厨子学的，全村独一份。`,
+          `${money(BURGER_PRICE)}一个汉堡。客官钱袋里有 ${money(me.coins || 0)}，来一个？`,
+        ],
+        opts: [
+          { text: `🍔 来一个汉堡（${money(BURGER_PRICE)}）`, act: 'burger' },
+          { text: '离开', end: true },
+        ],
+      },
     },
   },
   {

@@ -7,6 +7,7 @@ import { getSessionPlayer } from './auth.js';
 import { createMinigames } from './minigame.js';
 import { createFarm } from './farm.js';
 import { createChatLog } from './chatlog.js';
+import { createShop } from './shop.js';
 
 export const EMOTES = ['👋', '🙏', '😄', '❤️', '😳', '💢', '❓', '🎵', '🍵', '💤'];
 const NEAR = 15 * TILE;
@@ -18,11 +19,12 @@ export function createWorld(server, { ai }) {
   const online = new Map();    // playerId -> conn
   const seatOwner = new Map(); // seatId -> playerId
 
-  const pub = (c) => ({ id: c.p.id, name: c.p.name, charId: c.p.charId, sign: c.p.sign, stats: c.p.stats, harvest: c.p.harvest, x: c.x, y: c.y, dir: c.dir, moving: c.moving, seat: c.seat, status: c.status });
+  const pub = (c) => ({ id: c.p.id, name: c.p.name, charId: c.p.charId, sign: c.p.sign, stats: c.p.stats, harvest: c.p.harvest, burgers: c.p.burgers, x: c.x, y: c.y, dir: c.dir, moving: c.moving, seat: c.seat, status: c.status });
   const broadcast = (msg, except) => {
     const s = JSON.stringify(msg);
     for (const c of online.values()) if (c !== except && c.ws.readyState === 1) c.ws.send(s);
   };
+  const profileMsg = (p) => ({ t: 'profile', id: p.id, sign: p.sign, stats: p.stats, harvest: p.harvest, burgers: p.burgers });
   const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) <= NEAR;
 
   const games = createMinigames({
@@ -34,7 +36,7 @@ export function createWorld(server, { ai }) {
       for (const p of [pa, pb]) {
         p.stats ||= { w: 0, l: 0, d: 0 };
         if (!winner) p.stats.d++; else if (p.id === winner) p.stats.w++; else p.stats.l++;
-        broadcast({ t: 'profile', id: p.id, sign: p.sign, stats: p.stats, harvest: p.harvest });
+        broadcast(profileMsg(p));
       }
       save();
       const name = games.NAMES[g.type];
@@ -45,7 +47,8 @@ export function createWorld(server, { ai }) {
     },
   });
 
-  const farm = createFarm({ broadcast, getConn: (id) => online.get(id) });
+  const farm = createFarm({ broadcast, profileMsg, getConn: (id) => online.get(id) });
+  const shop = createShop({ broadcast, sendProfile: (c) => broadcast(profileMsg(c.p)) });
   const chatlog = createChatLog();
 
   server.on('upgrade', (req, socket, head) => {
@@ -85,9 +88,10 @@ export function createWorld(server, { ai }) {
     c.send({
       t: 'welcome', time: Date.now(), ai: ai.enabled, emotes: EMOTES,
       farm: farm.snapshot(),
-      you: { id: p.id, name: p.name, charId: p.charId, sign: p.sign, stats: p.stats, harvest: p.harvest, flags: p.flags || {}, x, y, dir: c.dir },
+      you: { id: p.id, name: p.name, charId: p.charId, sign: p.sign, stats: p.stats, harvest: p.harvest, burgers: p.burgers, coins: p.coins || 0, flags: p.flags || {}, x, y, dir: c.dir },
       players: [...online.values()].filter((o) => o !== c).map(pub),
     });
+    shop.daily(c);
     if (!old) broadcast({ t: 'join', p: pub(c) }, c);
     else broadcast({ t: 'state', ps: [[p.id, x, y, c.dir, 0]] }, c);
 
@@ -178,7 +182,7 @@ export function createWorld(server, { ai }) {
       case 'sign': {
         c.p.sign = clean(m.text, 30);
         save();
-        broadcast({ t: 'profile', id: c.p.id, sign: c.p.sign, stats: c.p.stats, harvest: c.p.harvest });
+        broadcast(profileMsg(c.p));
         return;
       }
       case 'status': { // 'game' = 正在玩游戏机
@@ -205,6 +209,9 @@ export function createWorld(server, { ai }) {
         }
         return;
       }
+      case 'shop':
+        if (c.seat || m.act !== 'burger') return;
+        return shop.handle(c, m);
       case 'farm_plant': case 'farm_water': case 'farm_harvest':
         if (c.seat) return;
         return farm.handle(c, m);
@@ -215,6 +222,9 @@ export function createWorld(server, { ai }) {
       case 'ping': return c.send({ t: 'pong', time: Date.now() });
     }
   }
+
+  // 一直在线的人，过了北京时间零点也能领到当天的金穗
+  setInterval(() => { for (const c of online.values()) shop.daily(c); }, 60000);
 
   // 10Hz 广播位置变化
   setInterval(() => {
