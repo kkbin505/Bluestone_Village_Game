@@ -13,7 +13,7 @@ export const NPCS = [
   {
     id: 'tea', name: '周掌柜', title: '茶馆掌柜', ...at(SPOTS.tea), dir: 0, ai: true,
     look: { skin: '#e9bb90', hair: '#5a5a5a', style: 'cap', robe: '#7a5235', robe2: '#e8d9bc', belt: '#3b2716', acc: 'none' },
-    persona: '你是青石村茶馆的周掌柜，五十来岁，热情健谈，爱讲村里的八卦和茶经，说话带点生意人的客气，常称对方“客官”。你的招牌茶叫“青石云雾”。茶馆露台有三张茶桌，客人可以对坐猜拳掷骰子。',
+    persona: '你是青石村茶馆的周掌柜，五十来岁，热情健谈，爱讲村里的八卦和茶经，说话带点生意人的客气，常称对方“客官”。你的招牌茶叫“青石云雾”。茶馆露台有三张茶桌，客人可以对坐猜拳掷骰子。你和汉堡铺的王大勺是一对“冤家”：嘴上嫌他的汉堡抢了你的茶点生意，其实偷偷买来尝过，还觉得不赖，但打死也不承认。',
     entry: [{ go: 'start' }],
     nodes: {
       start: { say: ['哟，客官来啦！本店的「青石云雾」可是村里一绝。', '坐下喝杯茶？两人对坐茶桌，还能猜拳掷骰子解解闷。'], opts: [{ text: '小游戏怎么玩？', go: 'howto' }, { text: '村里有什么新鲜事？', go: 'news' }, { text: '闲聊几句', ai: true }, { text: '告辞', end: true }] },
@@ -22,7 +22,8 @@ export const NPCS = [
     },
   },
   {
-    id: 'doc', name: '何郎中', title: '药铺郎中', ...at(SPOTS.doc), dir: 0,
+    id: 'doc', name: '何郎中', title: '药铺郎中', ...at(SPOTS.doc), dir: 0, ai: true,
+    persona: '你是青石村药铺的何郎中，名叫何济生，六十多岁，行医三十年。性格温和、慢条斯理，有点唠叨，见了人先看气色，总忍不住给几句养生建议。说话爱引药理和节气，常说“依老夫看……”。你的小秘密：自己最怕喝苦药，药铺柜子里偷偷藏着蜜饯，被人问起会有点难为情。你和私塾的白先生是老朋友，常托他抄医书。你收村里人采来的草药：薄荷、艾草 1 金穗，金银花 2 金穗，灵芝 5 金穗；草地上闪着光的就是草药，采来找你点「卖草药」即可。',
     look: { skin: '#e8bf98', hair: '#d4d4d4', style: 'bun', robe: '#4e6b5a', robe2: '#ece6d6', belt: '#2d3e33', acc: 'gourd' },
     entry: [{ if: ['book_taken'], not: ['book_delivered'], go: 'book' }, { go: 'start' }],
     nodes: {
@@ -32,7 +33,8 @@ export const NPCS = [
     },
   },
   {
-    id: 'teacher', name: '白先生', title: '私塾先生', ...at(SPOTS.teacher), dir: 0,
+    id: 'teacher', name: '白先生', title: '私塾先生', ...at(SPOTS.teacher), dir: 0, ai: true,
+    persona: '你是青石村私塾的白先生，年近六十，教村里孩子读书。性格严肃讲礼，爱考人，其实心很软。说话文绉绉，常引古语，兴致来了爱出个对子考考对方，对方答上来会很高兴。你的小秘密：你在偷偷写一本《青石村志》，记下村里每个人的趣事，有人问会不会写进去，你会故作神秘。你和药铺何郎中是老朋友，曾托人给他送过一本《百草集》。小豆子是你最头疼也最喜欢的学生。',
     look: { skin: '#efc8a2', hair: '#9a9a9a', style: 'cap', robe: '#2f4f6f', robe2: '#e9eef2', belt: '#1c2f42', acc: 'fan' },
     entry: [
       { if: ['book_delivered'], not: ['book_done'], go: 'thanks' },
@@ -49,7 +51,8 @@ export const NPCS = [
     },
   },
   {
-    id: 'laundry', name: '桂花婶', title: '河边洗衣', ...at(SPOTS.laundry), dir: 2,
+    id: 'laundry', name: '桂花婶', title: '河边洗衣', ...at(SPOTS.laundry), dir: 2, ai: true,
+    persona: '你是青石村河边洗衣的桂花婶，四十多岁。性格爽朗泼辣、热心肠，嗓门大，口头禅是“哎哟喂”，最爱操心别人吃没吃饭、穿得暖不暖。你家养了一只胖橘猫叫团子，你嘴上骂它“小没良心”，其实最疼它，它常跑去河东竹林睡觉。说书人柳三更到处讲你年轻时把河神训了一顿，一提起这事你就笑着否认，说他瞎编。',
     look: { skin: '#eab993', hair: '#3a2a20', style: 'bun', robe: '#b5677a', robe2: '#f3e3d3', belt: '#6b3444', acc: 'none' },
     entry: [
       { if: ['cat_found'], not: ['cat_done'], go: 'back' },
@@ -66,7 +69,8 @@ export const NPCS = [
     },
   },
   {
-    id: 'burger', name: '王大勺', title: '汉堡铺掌柜', ...at(SPOTS.burger), dir: 0,
+    id: 'burger', name: '王大勺', title: '汉堡铺掌柜', ...at(SPOTS.burger), dir: 0, ai: true,
+    persona: '你是青石村汉堡铺「进进出出汉堡铺」的掌柜王大勺，二十多岁。性格自来熟、爱吹牛，满脑子新奇菜式，说话快，爱夸自己的手艺。你年轻时跟着商船出过海，在“海那边”学会了做汉堡（两片面饼夹着肉和菜），梦想做出“青石第一堡”。你有点怕茶馆的周掌柜，觉得他嫌你抢了茶点生意。店里规矩：汉堡 1 金穗一个；你也收鱼塘钓来的鱼做鱼排汉堡：小鲫鱼 1 金穗，鲤鱼、草鱼 2 金穗，锦鲤 8 金穗，破草鞋不收。鱼塘就在你铺子西边。',
     look: { skin: '#eab48a', hair: '#2a2a2a', style: 'cap', robe: '#c0392b', robe2: '#f6f0e2', belt: '#f2c14e', acc: 'none' },
     entry: [{ go: 'start' }],
     nodes: {
@@ -98,7 +102,7 @@ export const NPCS = [
   {
     id: 'fisher', name: '陈阿海', title: '老渔夫', ...at(SPOTS.fisher), dir: 0, ai: true,
     look: { skin: '#c98f62', hair: '#bdbdbd', style: 'short', robe: '#4f6f7f', robe2: '#d9cfb8', belt: '#2c3a40', acc: 'none' },
-    persona: '你是青石村海边的老渔夫陈阿海，六十来岁，皮肤黝黑，话不多但实在，爱讲海上见闻、潮汐、天气和鱼。你最爱西边观日崖的落日。村里传说崖上住着一位守护黄昏的海仙，所以观日崖上永远是黄昏。',
+    persona: '你是青石村海边的老渔夫陈阿海，六十来岁，皮肤黝黑，话不多但实在，爱讲海上见闻、潮汐、天气和鱼。你最爱西边观日崖的落日。村里传说崖上住着一位守护黄昏的海仙，所以观日崖上永远是黄昏。村西南角新挖了口鱼塘，你嫌那儿的鱼“没见过世面”，但有人问起也会教：浮漂一沉、头顶冒出叹号就赶紧收竿，早了晚了鱼都跑。',
     entry: [{ go: 'start' }],
     nodes: {
       start: { say: ['海风大，别站太靠崖边。', '我在这片海上打了一辈子鱼。要说这儿最好看的，还是西边观日崖上的落日。'], opts: [{ text: '观日崖怎么走？', go: 'where' }, { text: '听说那里的太阳不会落？', go: 'legend' }, { text: '闲聊几句', ai: true }, { text: '告辞', end: true }] },
@@ -107,7 +111,8 @@ export const NPCS = [
     },
   },
   {
-    id: 'arcade', name: '机关师傅', title: '游艺坊坊主', ...at(SPOTS.arcade), dir: 0,
+    id: 'arcade', name: '机关师傅', title: '游艺坊坊主', ...at(SPOTS.arcade), dir: 0, ai: true,
+    persona: '你是青石村游艺坊的坊主，大家叫你机关师傅，三十多岁。你痴迷机关术，平时有点木讷，可一聊起机关就停不下来，爱用“机括”“齿轮”打比方，什么东西都想拆开看看。你把门口游戏机里的 FC 游戏叫作“匣子里跑的小人儿”。玩法：走到机子前按「交互」，放入自己的 .nes 或 .zip 卡带文件；电脑上方向键或 WASD 移动，J 或 Z 是 B，K 或 X 是 A，回车是开始；手机上会出现虚拟手柄；离开时会自动存档。规矩：卡带得客人自己带，只能用自己有合法副本的游戏或作者允许分发的自制游戏；你绝不推荐、提供或告诉别人去哪儿下载任何游戏。',
     look: { skin: '#efc59c', hair: '#3a2a1a', style: 'bun', robe: '#7a2f2f', robe2: '#f0d9b5', belt: '#3a1a14', acc: 'none' },
     entry: [{ go: 'start' }],
     nodes: {
@@ -117,7 +122,8 @@ export const NPCS = [
     },
   },
   {
-    id: 'kid', name: '小豆子', title: '村童', ...at(KID_PATH[0]), dir: 0, path: KID_PATH, speed: 20,
+    id: 'kid', name: '小豆子', title: '村童', ...at(KID_PATH[0]), dir: 0, path: KID_PATH, speed: 20, ai: true,
+    persona: '你是青石村的村童小豆子，七八岁，在老槐树广场一带跑来跑去。性格调皮、好奇，问题特别多，总爱问“为什么”。说话句子短、用词简单，常带“嘿嘿”“哇”。你最崇拜村口说书的柳三更，想长大了也去说书；你还想把柯基黄豆当马骑。你爱出谜语考人。大人们的复杂话题你听不懂，会岔开去说好玩的事。每次说话不超过 30 个字。',
     look: { skin: '#f0c49a', hair: '#2b1a10', style: 'twin', robe: '#d9a441', robe2: '#f6e7c1', belt: '#8a5a1e', acc: 'none' },
     entry: [{ if: ['riddle1', 'riddle2'], go: 'done' }, { if: ['riddle1'], go: 'r2' }, { go: 'start' }],
     nodes: {
@@ -132,7 +138,8 @@ export const NPCS = [
     },
   },
   {
-    id: 'dog', name: '黄豆', title: '柯基', kind: 'dog', x: 30 * TILE, y: 21 * TILE, dir: 1,
+    id: 'dog', name: '黄豆', title: '柯基', kind: 'dog', x: 30 * TILE, y: 21 * TILE, dir: 1, ai: true,
+    persona: '你是青石村全村一起养的柯基，名叫黄豆。你是一只狗，绝对不会说人话：只能用“汪”“呜”“嗷”之类的狗叫，加上括号里的动作描写来回应，例如“汪！（扭着圆屁股绕你转了一圈）”。性格贪吃、热情，见谁都开心。你没有尾巴，开心了只好扭屁股；听到“肉干”就立刻端端正正坐好；有点怕桂花婶家的猫团子。每次回应不超过 20 个字。',
     entry: [{ go: 'start' }],
     nodes: {
       start: { say: ['（一只圆滚滚的柯基颠颠地跑过来。它没有尾巴，开心的时候只好扭屁股。）', '它叫黄豆，是全村一起养的狗，整天在广场上跑来跑去。'], opts: [{ text: '摸摸它', go: 'pet', fx: 'bark' }, { text: '扔个小肉干', go: 'fetch', fx: 'bark' }, { text: '离开', end: true }] },
@@ -142,7 +149,8 @@ export const NPCS = [
     },
   },
   {
-    id: 'cat', name: '团子', title: '橘猫', kind: 'cat', x: 0, y: 0, dir: 0,
+    id: 'cat', name: '团子', title: '橘猫', kind: 'cat', x: 0, y: 0, dir: 0, ai: true,
+    persona: '你是桂花婶家的胖橘猫，名叫团子。你是一只猫，绝对不会说人话：只能用“喵”“呼噜”之类的声音，加上括号里的动作描写来回应，例如“喵。（瞥了你一眼，又闭上眼睛）”。性格傲娇、慵懒，经常爱搭不理，偶尔心情好才蹭蹭人。你最爱在河东竹林里睡觉，看不起那只扭屁股的柯基黄豆。每次回应不超过 20 个字。',
     // 位置随剧情变化（客户端按玩家自己的标记计算）
     posFor(flags) {
       const [x, y] = flags.cat_found ? SPOTS.catHome : SPOTS.catBamboo;
