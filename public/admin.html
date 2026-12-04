@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>村长管理 · 青石村</title>
+<link rel="stylesheet" href="/css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍵</text></svg>">
+</head>
+<body class="page">
+<div class="sheet" id="main">
+  <h1>村长管理</h1>
+  <div class="sub" id="sub">管理邀请二维码</div>
+
+  <form id="loginBox" class="hidden">
+    <label for="key">管理密钥（ADMIN_KEY）</label>
+    <input type="password" id="key" autocomplete="current-password">
+    <div class="err" id="loginErr"></div>
+    <button class="btn">登录</button>
+  </form>
+
+  <div id="panel" class="hidden">
+    <form id="newForm" style="display:flex;gap:8px;align-items:flex-end">
+      <div style="flex:1">
+        <label for="note">新邀请（备注是谁）</label>
+        <input type="text" id="note" maxlength="30" placeholder="例如：表弟小明">
+      </div>
+      <button class="btn">生成二维码</button>
+    </form>
+    <div style="overflow-x:auto">
+      <table class="inv">
+        <thead><tr><th>备注</th><th>状态</th><th>玩家</th><th>创建</th><th>操作</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="sub" style="font-size:12px;margin-top:14px">
+      「作废」：立刻踢下线并永久失效。「重置」：对方换手机时用，保留角色，用同一个二维码在新设备重新进入。
+    </p>
+  </div>
+</div>
+
+<div id="qrModal" class="modal hidden">
+  <div class="sheet qr" style="max-width:360px">
+    <h1 style="font-size:22px">青石村 · 邀请函</h1>
+    <div class="sub" id="qrNote"></div>
+    <img id="qrImg" alt="邀请二维码">
+    <div class="url" id="qrUrl"></div>
+    <div class="sub">扫码入村 · 仅限本人 · 首次使用即绑定</div>
+    <div class="noprint">
+      <button class="btn alt" id="copyBtn">复制链接</button>
+      <button class="btn alt" onclick="print()">打印</button>
+      <button class="btn" id="qrClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const api = async (url, body) => {
+  const r = await fetch(url, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || r.status), { status: r.status });
+  return j;
+};
+const STATUS = { unused: '未使用', bound: '已绑定', revoked: '已作废' };
+const fmt = (t) => t ? new Date(t).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+
+async function refresh() {
+  let data;
+  try { data = await api('/api/admin/invites'); }
+  catch (e) { if (e.status === 403) { $('loginBox').classList.remove('hidden'); $('panel').classList.add('hidden'); return; } throw e; }
+  $('loginBox').classList.add('hidden');
+  $('panel').classList.remove('hidden');
+  $('sub').textContent = `当前在线 ${data.online} 人 · 共 ${data.invites.length} 个邀请`;
+  const tb = $('rows');
+  tb.replaceChildren();
+  for (const i of data.invites) {
+    const tr = document.createElement('tr');
+    const td = (text, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; c.textContent = text; tr.appendChild(c); return c; };
+    td(i.note || '—');
+    td(STATUS[i.status], 'st-' + i.status);
+    const pc = td('');
+    if (i.player) {
+      if (i.player.online) { const d = document.createElement('span'); d.className = 'dot'; pc.appendChild(d); }
+      pc.append(`${i.player.name}（${i.player.role}）`);
+    } else pc.textContent = '—';
+    td(fmt(i.created));
+    const ops = td('');
+    const b = (text, fn) => { const x = document.createElement('button'); x.textContent = text; x.onclick = fn; ops.appendChild(x); };
+    if (i.status !== 'revoked') b('二维码', () => showQR(i));
+    if (i.status === 'bound') b('重置', () => act(i, 'reset', `重置「${i.note || i.player?.name}」的绑定？对方当前设备会下线，需重新扫码。`));
+    if (i.status !== 'revoked') b('作废', () => act(i, 'revoke', `确定作废「${i.note || i.player?.name || '此邀请'}」？对方将被踢出且无法再进入。`));
+    else b('删除', () => act(i, 'delete', '永久删除此邀请及其角色数据？'));
+    tb.appendChild(tr);
+  }
+}
+
+async function act(i, action, confirmText) {
+  if (!confirm(confirmText)) return;
+  try { await api(`/api/admin/invites/${i.token}/${action}`, {}); } catch (e) { alert(e.message); }
+  refresh();
+}
+
+function showQR(i) {
+  $('qrNote').textContent = i.note ? `致：${i.note}` : '';
+  $('qrImg').src = `/api/admin/qr/${i.token}`;
+  $('qrUrl').textContent = i.url;
+  $('copyBtn').onclick = async () => { await navigator.clipboard.writeText(i.url); $('copyBtn').textContent = '已复制'; setTimeout(() => ($('copyBtn').textContent = '复制链接'), 1500); };
+  $('qrModal').classList.remove('hidden');
+}
+$('qrClose').onclick = () => $('qrModal').classList.add('hidden');
+
+$('loginBox').onsubmit = async (e) => {
+  e.preventDefault();
+  try { await api('/api/admin/login', { key: $('key').value }); $('key').value = ''; refresh(); }
+  catch (err) { $('loginErr').textContent = err.message; }
+};
+$('newForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const r = await api('/api/admin/invites', { note: $('note').value });
+  $('note').value = '';
+  await refresh();
+  const data = await api('/api/admin/invites');
+  showQR(data.invites.find((x) => x.token === r.token));
+};
+refresh();
+setInterval(() => { if ($('qrModal').classList.contains('hidden') && !$('panel').classList.contains('hidden')) refresh(); }, 15000);
+</script>
+</body>
+</html>

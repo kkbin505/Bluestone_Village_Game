@@ -1,0 +1,5 @@
+# Caddy 会自动申请 Let's Encrypt 证书，并原样转发 WebSocket
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy app:3000
+}

@@ -1,0 +1,253 @@
+// 游戏主循环：状态、移动、联网消息、交互
+import { isBlocked, map, seatById } from '/shared/map.js';
+import { NPCS, kidPos } from '/shared/npcs.js';
+import { createRenderer } from './render.js';
+import { createInput } from './input.js';
+import { createNet } from './net.js';
+import { createUI } from './ui.js';
+import { createVista } from './vista.js';
+import { unlockAudio } from './audio.js';
+
+const $ = (id) => document.getElementById(id);
+const SPEED = 64;
+
+const S = {
+  me: null, others: new Map(), npcs: [], seats: new Map(),
+  bubbles: new Map(), emoteFx: new Map(), timeOffset: 0, ai: false, emotes: [], target: null, whisperTo: null,
+};
+const params = new URLSearchParams(location.search);
+if (params.has('night')) S.forceNight = 0.55;
+if (params.has('day')) S.forceNight = 0;
+
+const renderer = createRenderer($('cv'));
+const net = createNet(onMsg, onStatus);
+const send = net.send;
+const ui = createUI({ S, send });
+const vista = createVista($('vistaCv'), S);
+const input = createInput({ onAction: interact, onChat: () => ui.openChat(), onEscape: (typing) => { ui.closeAll(); if (!typing) leaveVista(); } });
+addEventListener('pointerdown', unlockAudio);
+addEventListener('keydown', unlockAudio);
+if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) document.body.classList.add('touch');
+
+let started = false;
+function onStatus(s) {
+  const m = { online: '', offline: '连接中断，正在重连…', kicked: '你已被移出村子', replaced: '你的账号在别处登录了' }[s];
+  $('netStatus').textContent = m;
+  $('netStatus').classList.toggle('show', !!m);
+}
+
+function setPerson(p) {
+  p.phase = Math.random() * 1000;
+  p.tx = p.x; p.ty = p.y;
+  S.others.set(p.id, p);
+}
+
+function onMsg(m) {
+  switch (m.t) {
+    case 'welcome': {
+      S.timeOffset = m.time - Date.now();
+      S.ai = m.ai; S.emotes = m.emotes;
+      S.me = { ...m.you, moving: false, seat: null };
+      S.others.clear(); S.seats.clear();
+      for (const p of m.players) { setPerson(p); if (p.seat) S.seats.set(p.seat, p.id); }
+      $('meBtn').textContent = S.me.name;
+      updateCount();
+      if (!started) {
+        started = true;
+        ui.log([[`欢迎来到青石村，${S.me.name}！走近村民按「交互」可以对话，点别人可以打招呼。`]], 'sys');
+        requestAnimationFrame(frame);
+      }
+      break;
+    }
+    case 'join':
+      setPerson(m.p); updateCount();
+      ui.log([[`${m.p.name} 来到了青石村`]], 'sys');
+      break;
+    case 'leave': {
+      const p = S.others.get(m.id);
+      if (!p) break;
+      if (p.seat) S.seats.delete(p.seat);
+      S.others.delete(m.id); updateCount();
+      ui.log([[`${p.name} 离开了`]], 'sys');
+      ui.refreshGame();
+      break;
+    }
+    case 'state':
+      for (const [id, x, y, dir, mv] of m.ps) {
+        const p = S.others.get(id);
+        if (!p) continue;
+        p.tx = x; p.ty = y; p.dir = dir; p.moving = !!mv;
+      }
+      break;
+    case 'correct':
+      S.me.x = m.x; S.me.y = m.y;
+      break;
+    case 'chat':
+      S.bubbles.set(m.id, { text: m.text, until: performance.now() + 5000 + m.text.length * 120 });
+      ui.log([[m.scope === 'all' ? '[全村] ' : '', 'tag'], [m.name + '：', 'name'], [m.text]], m.scope);
+      break;
+    case 'whisper': {
+      const out = m.from === S.me.id;
+      ui.log([['[私聊] ', 'tag'], [out ? `你对 ${m.toName} 说：` : `${m.fromName} 对你说：`, 'name'], [m.text]], 'whisper');
+      if (!out) ui.toast(`💌 ${m.fromName}：${m.text}`, 4000);
+      break;
+    }
+    case 'emote':
+      S.emoteFx.set(m.id, { e: m.e, start: performance.now(), until: performance.now() + 2500 });
+      break;
+    case 'seat': {
+      const p = m.id === S.me.id ? S.me : S.others.get(m.id);
+      if (!p) break;
+      if (p.seat) S.seats.delete(p.seat);
+      p.seat = m.seat;
+      if (m.seat) S.seats.set(m.seat, m.id);
+      p.x = p.tx = m.x; p.y = p.ty = m.y; p.dir = m.dir; p.moving = false;
+      ui.refreshGame();
+      if (p === S.me && m.seat && seatById[m.seat]?.view) vista.open();
+      if (p === S.me && !m.seat) vista.close();
+      break;
+    }
+    case 'profile': {
+      const p = m.id === S.me.id ? S.me : S.others.get(m.id);
+      if (p) { p.sign = m.sign; p.stats = m.stats; }
+      break;
+    }
+    case 'ai': ui.aiReply(m); break;
+    case 'game': ui.onGame(m); break;
+    case 'game_public':
+      ui.log([[`🍵 ${m.text}`]], 'sys');
+      if (m.winner) S.bubbles.set(m.winner, { text: '🏆 胜！', until: performance.now() + 3000 });
+      break;
+    case 'kicked': ui.toast(m.reason, 10000); break;
+    case 'sys': ui.toast(m.text); break;
+  }
+}
+
+function updateCount() { $('onlineCount').textContent = `在线 ${S.others.size + 1}`; }
+
+// ---------- 交互 ----------
+function findTarget() {
+  const me = S.me;
+  if (me.seat) return null;
+  let best = null, bestD = Infinity;
+  const consider = (kind, ref, x, y, range, bias = 0) => {
+    const d = Math.hypot(x - me.x, y - me.y);
+    if (d <= range && d + bias < bestD) { best = { kind, ref, x, y }; bestD = d + bias; }
+  };
+  for (const n of S.npcs) consider('npc', n.npc, n.x, n.y, 28, -6);
+  for (const ex of map.examines) consider('examine', ex, ex.x, ex.y, 26);
+  for (const s of map.seats) if (!S.seats.has(s.id)) consider('seat', s, s.x, s.y, 22, 4);
+  for (const p of S.others.values()) consider('player', p, p.x, p.y, 24, 2);
+  return best;
+}
+
+const ACTION_LABEL = { npc: '对话', examine: '查看', seat: '坐下', player: '招呼' };
+const actionLabel = (t) => (t.kind === 'examine' && t.ref.vista ? '眺望' : t.kind === 'seat' && t.ref.view ? '看海' : ACTION_LABEL[t.kind]);
+const seatName = (s) => (s.table ? '茶桌' : s.view ? '观日长椅' : '长椅');
+
+function leaveVista() {
+  if (!vista.isOpen()) return;
+  vista.close();
+  if (S.me.seat) standUp();
+}
+
+function interact() {
+  if (!S.me) return;
+  if (ui.dialogOpen()) return ui.advance();
+  if (vista.isOpen()) return leaveVista();
+  if (S.me.seat) return standUp();
+  const t = S.target;
+  if (!t) return;
+  if (t.kind === 'npc') ui.openDialog(t.ref);
+  else if (t.kind === 'examine' && t.ref.vista) vista.open();
+  else if (t.kind === 'examine') ui.openExamine(t.ref);
+  else if (t.kind === 'seat') send({ t: 'sit', seat: t.ref.id });
+  else if (t.kind === 'player') ui.openPlayerMenu(t.ref);
+}
+$('btnA').onclick = interact;
+
+function standUp() {
+  if (!S.me.seat) return;
+  S.seats.delete(S.me.seat);
+  S.me.seat = null;
+  send({ t: 'stand' });
+  ui.refreshGame();
+}
+
+// 点击/轻触角色
+$('cv').addEventListener('click', (e) => {
+  if (!S.me) return;
+  const [wx, wy] = renderer.toWorld(e.clientX, e.clientY);
+  const hit = (p) => wx >= p.x - 8 && wx <= p.x + 8 && wy >= p.y - 24 && wy <= p.y + 2;
+  for (const p of S.others.values()) if (hit(p)) return ui.openPlayerMenu(p);
+  if (hit(S.me)) return ui.openCard(S.me);
+  for (const n of S.npcs) {
+    if (!hit(n)) continue;
+    if (Math.hypot(n.x - S.me.x, n.y - S.me.y) < 48) ui.openDialog(n.npc);
+    else ui.toast(`走近些再和${n.npc.name}说话吧`);
+    return;
+  }
+});
+
+// ---------- 主循环 ----------
+let last = performance.now(), lastSend = 0, sentMoving = false;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  update(dt, now);
+  if (vista.isOpen()) vista.draw(now);
+  else renderer.draw(S, now);
+  requestAnimationFrame(frame);
+}
+
+function update(dt, now) {
+  const me = S.me;
+  const [vx, vy] = ui.busy() || vista.isOpen() ? [0, 0] : input.vector();
+  const moving = !!(vx || vy);
+  if (moving && me.seat) standUp();
+  if (!me.seat) {
+    if (moving) {
+      const nx = me.x + vx * SPEED * dt, ny = me.y + vy * SPEED * dt;
+      if (!isBlocked(nx, me.y)) me.x = nx;
+      if (!isBlocked(me.x, ny)) me.y = ny;
+      me.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 1 : 2) : (vy < 0 ? 3 : 0);
+    }
+    me.moving = moving;
+    if ((moving && now - lastSend > 100) || moving !== sentMoving) {
+      send({ t: 'move', x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, dir: me.dir, moving });
+      lastSend = now; sentMoving = moving;
+    }
+  }
+  // 远端玩家平滑插值
+  const k = Math.min(1, dt * 12);
+  for (const p of S.others.values()) {
+    if (Math.hypot(p.tx - p.x, p.ty - p.y) > 120) { p.x = p.tx; p.y = p.ty; }
+    p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k;
+  }
+  // NPC
+  const serverNow = Date.now() + S.timeOffset;
+  S.npcs = NPCS.map((npc) => {
+    let s;
+    if (npc.posFor) s = { ...npc.posFor(me.flags), dir: 0, moving: false };
+    else if (npc.path) s = kidPos(npc, serverNow);
+    else s = { x: npc.x, y: npc.y, dir: npc.dir, moving: false };
+    // 玩家靠近时转身看向玩家
+    if (!s.moving && npc.kind !== 'cat') {
+      const dx = me.x - s.x, dy = me.y - s.y;
+      if (Math.hypot(dx, dy) < 40) s.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+    }
+    return { npc, ...s };
+  });
+  // 交互目标
+  S.target = ui.dialogOpen() ? null : findTarget();
+  const label = vista.isOpen() ? (me.seat ? '起身' : '返回') : me.seat ? '起身' : S.target ? actionLabel(S.target) : '交互';
+  if ($('btnA').textContent !== label) $('btnA').textContent = label;
+  const hint = !me.seat && S.target ? `${actionLabel(S.target)}：${S.target.ref.name || (S.target.kind === 'seat' ? seatName(S.target.ref) : '')}` : '';
+  if ($('prompt').textContent !== hint) { $('prompt').textContent = hint; $('prompt').classList.toggle('show', !!hint); }
+  // 时钟
+  const d = new Date(serverNow);
+  const h = (d.getUTCHours() + 8) % 24;
+  const shichen = ['子', '丑', '丑', '寅', '寅', '卯', '卯', '辰', '辰', '巳', '巳', '午', '午', '未', '未', '申', '申', '酉', '酉', '戌', '戌', '亥', '亥', '子'][h];
+  const ct = `${shichen}时`;
+  if ($('clock').textContent !== ct) $('clock').textContent = ct;
+}

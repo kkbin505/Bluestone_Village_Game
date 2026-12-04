@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>青石村</title>
+<link rel="stylesheet" href="/css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍵</text></svg>">
+</head>
+<body class="page">
+<div class="sheet center">
+  <h1>青石村</h1>
+  <div class="sub">村口的守门人拦住了你</div>
+  <p id="msg"></p>
+</div>
+<script>
+  const r = new URLSearchParams(location.search).get('r');
+  document.getElementById('msg').textContent = {
+    used: '这张邀请二维码已经被别人绑定了。每个邀请只能一个人使用，请向村长索要你自己的邀请。',
+    invalid: '这个邀请无效或已被作废。',
+    noinvite: '青石村只接待受邀的客人。请扫描村长发给你的专属二维码进入。',
+  }[r] || '无法进入。';
+</script>
+</body>
+</html>

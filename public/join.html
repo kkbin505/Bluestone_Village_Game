@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>入村 · 青石村</title>
+<link rel="stylesheet" href="/css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍵</text></svg>">
+</head>
+<body class="page">
+<div class="sheet">
+  <h1>青石村</h1>
+  <div class="sub">来者皆客，去者皆友</div>
+
+  <div id="newBox" class="hidden">
+    <label for="name">你的名字（1–8 个字）</label>
+    <input type="text" id="name" maxlength="8" placeholder="例如：小王">
+    <label>选择你的角色</label>
+    <div class="chars" id="chars"></div>
+  </div>
+
+  <div id="backBox" class="hidden center">
+    <p>欢迎回来，<b id="backName"></b>！<br>你的邀请已重新绑定到这台设备。</p>
+  </div>
+
+  <div id="badBox" class="hidden center">
+    <p>这个邀请已失效。</p>
+  </div>
+
+  <div class="err" id="err"></div>
+  <div class="center" id="goBox"><button class="btn" id="go" disabled>进入青石村</button></div>
+  <p class="sub" style="margin-top:16px;font-size:12px">提示：本邀请只能绑定一台设备，请勿转发。</p>
+</div>
+
+<script type="module">
+import { CHARACTERS } from '/shared/characters.js';
+import { charSheet } from '/js/sprites.js';
+
+const token = location.pathname.split('/').pop();
+const $ = (id) => document.getElementById(id);
+let charId = null, mode = null;
+
+const info = await fetch(`/api/invite/${encodeURIComponent(token)}`).then((r) => r.json());
+if (info.status === 'new') {
+  mode = 'new';
+  $('newBox').classList.remove('hidden');
+  for (const c of CHARACTERS) {
+    const d = document.createElement('div');
+    d.className = 'c';
+    const cv = document.createElement('canvas');
+    cv.width = 16; cv.height = 24;
+    const g = cv.getContext('2d');
+    let f = 0;
+    const draw = () => { g.clearRect(0, 0, 16, 24); g.drawImage(charSheet(c.look), [0, 1, 0, 2][f++ % 4] * 16, 0, 16, 24, 0, 0, 16, 24); };
+    draw();
+    setInterval(draw, 220);
+    const t = document.createElement('div'); t.className = 't'; t.textContent = c.title;
+    const ds = document.createElement('div'); ds.className = 'd'; ds.textContent = c.desc;
+    d.append(cv, t, ds);
+    d.onclick = () => { document.querySelectorAll('.c').forEach((x) => x.classList.remove('on')); d.classList.add('on'); charId = c.id; check(); };
+    $('chars').appendChild(d);
+  }
+  $('name').oninput = check;
+} else if (info.status === 'returning') {
+  mode = 'back';
+  $('backName').textContent = info.name;
+  $('backBox').classList.remove('hidden');
+  $('go').disabled = false;
+} else {
+  $('badBox').classList.remove('hidden');
+  $('goBox').classList.add('hidden');
+}
+
+function check() { $('go').disabled = !(charId && $('name').value.trim()); }
+
+$('go').onclick = async () => {
+  $('go').disabled = true;
+  $('err').textContent = '';
+  const res = await fetch('/api/join', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, name: $('name').value.trim(), charId }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (res.ok) location.href = '/';
+  else { $('err').textContent = j.error || '出错了，请重试'; $('go').disabled = false; }
+};
+</script>
+</body>
+</html>
