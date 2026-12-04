@@ -10,6 +10,7 @@ import { createChatLog } from './chatlog.js';
 import { createShop } from './shop.js';
 import { createForage } from './forage.js';
 import { createLibrary } from './library.js';
+import { own } from './own.js';
 
 export const EMOTES = ['👋', '🙏', '😄', '❤️', '😳', '💢', '❓', '🎵', '🍵', '💤'];
 const NEAR = 15 * TILE;
@@ -127,6 +128,12 @@ export function createWorld(server, { ai }) {
 
   async function handle(c, m) {
     const now = Date.now();
+    // 兜底：位置一旦不是有效数字，所有「离得够近吗」的判断都会失效，直接送回村口
+    if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) {
+      freeSeat(c);
+      Object.assign(c, { x: SPAWN.x, y: SPAWN.y, dirty: true });
+      c.send({ t: 'correct', x: c.x, y: c.y });
+    }
     switch (m.t) {
       case 'move': {
         if (c.seat) return;
@@ -173,7 +180,7 @@ export function createWorld(server, { ai }) {
         return;
       }
       case 'sit': {
-        const s = seatById[m.seat];
+        const s = own(seatById, m.seat);
         if (!s || c.seat || seatOwner.has(s.id)) return c.send({ t: 'sys', text: '这个位置有人了' });
         if (Math.hypot(s.x - c.x, s.y - c.y) > 40) return;
         seatOwner.set(s.id, c.p.id);
@@ -208,7 +215,7 @@ export function createWorld(server, { ai }) {
         return;
       }
       case 'ai': {
-        const npc = npcById[m.npc];
+        const npc = own(npcById, m.npc);
         const text = clean(m.text, 80);
         if (!npc?.ai || !text) return;
         try {

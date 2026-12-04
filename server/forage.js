@@ -4,6 +4,7 @@ import { npcById } from '../shared/npcs.js';
 import { HERBS, FISH, HERB_MAX, HERB_EVERY_MS, HERB_REACH, FISH_BITE_MIN, FISH_BITE_MAX, FISH_WINDOW, pickWeighted } from '../shared/forage.js';
 import { SHOP_REACH, money } from '../shared/shop.js';
 import { data, save } from './db.js';
+import { own } from './own.js';
 
 // 草药能长在哪儿：从村口走得到的草地（离村口至少 4 格）
 function herbTiles() {
@@ -57,7 +58,7 @@ export function createForage({ broadcast }) {
   const bagAdd = (c, k) => { const b = (c.p.bag ||= {}); b[k] = (b[k] || 0) + 1; c.send({ t: 'bag', bag: b }); };
 
   function pickHerb(c, m) {
-    const h = H_[m.id];
+    const h = own(H_, m.id);
     if (!h) return;
     const pos = herbPos(h);
     if (Math.hypot(pos.x - c.x, pos.y - c.y) > HERB_REACH) return c.send({ t: 'sys', text: '走近一点' });
@@ -78,7 +79,7 @@ export function createForage({ broadcast }) {
     broadcast({ t: 'fishing', id: c.p.id, spot: null });
   }
   function cast(c, m) {
-    const spot = fishById[m.spot];
+    const spot = own(fishById, m.spot);
     if (!spot || c.fish || c.seat) return;
     if (Math.hypot(spot.x - c.x, spot.y - c.y) > 24) return c.send({ t: 'sys', text: '走到岸边再钓吧' });
     const delay = FISH_BITE_MIN + Math.random() * (FISH_BITE_MAX - FISH_BITE_MIN);
@@ -120,7 +121,7 @@ export function createForage({ broadcast }) {
     const reply = (ok, text) => c.send({ t: 'shop', npc: s.npc, act: m.act, ok, text, coins: p.coins || 0, bag: p.bag || {} });
     if (Math.hypot(npc.x - c.x, npc.y - c.y) > SHOP_REACH) return reply(false, '（走近一点吧）');
     const bag = (p.bag ||= {});
-    const keys = Object.keys(bag).filter((k) => s.table[k] && bag[k] > 0);
+    const keys = Object.keys(bag).filter((k) => own(s.table, k) && bag[k] > 0);
     if (!keys.length) return reply(false, s.none);
     let sum = 0, junk = false;
     const parts = [];

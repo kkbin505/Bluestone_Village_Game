@@ -3,6 +3,7 @@ import { plotById } from '../shared/map.js';
 import { CROPS, MAX_PLOTS, DEFAULT_GROW_MS, DEFAULT_WATER_HOUR, dayKey, bjHour, isRipe, yieldOf, canHarvest, othersMayPickAt, fmtDur } from '../shared/farm.js';
 import { data, save } from './db.js';
 import { HARVEST_PAY, money } from '../shared/shop.js';
+import { own } from './own.js';
 
 // 测试用：FARM_GROW_MINUTES=3 让菜 3 分钟就熟；FARM_WATER_HOUR 改自动浇水的钟点
 const GROW = Number(process.env.FARM_GROW_MINUTES) > 0 ? Number(process.env.FARM_GROW_MINUTES) * 60000 : DEFAULT_GROW_MS;
@@ -12,13 +13,15 @@ const REACH = 36;
 export function createFarm({ broadcast, profileMsg, getConn }) {
   data.farm ||= { plots: {}, autoDay: '', autoAt: 0 };
   const F = data.farm;
+  // 清掉以前借原型键种下的「幽灵地块」和不存在的作物
+  for (const [id, p] of Object.entries(F.plots)) if (!own(plotById, id) || !own(CROPS, p?.crop)) delete F.plots[id];
 
   const snapshot = () => ({ plots: F.plots, autoDay: F.autoDay, autoAt: F.autoAt, grow: GROW, waterHour: WATER_HOUR });
   const update = (id, fx, by) => broadcast({ t: 'farm_plot', id, plot: F.plots[id] || null, fx, by });
   const cropName = (p) => CROPS[p.crop].name;
 
   function handle(c, m) {
-    const spot = plotById[m.plot];
+    const spot = own(plotById, m.plot);
     if (!spot) return;
     const err = (text) => c.send({ t: 'sys', text });
     if (Math.hypot(spot.x - c.x, spot.y - c.y) > REACH) return err('走近一点');
@@ -28,7 +31,7 @@ export function createFarm({ broadcast, profileMsg, getConn }) {
 
     switch (m.t) {
       case 'farm_plant': {
-        if (!CROPS[m.crop]) return;
+        if (!own(CROPS, m.crop)) return;
         if (p) return err('这块地已经种上了');
         const mine = Object.values(F.plots).filter((q) => q.owner === me.id).length;
         if (mine >= MAX_PLOTS) return err(`每人最多同时种 ${MAX_PLOTS} 块地，先收了再种吧`);
