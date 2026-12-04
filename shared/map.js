@@ -32,6 +32,7 @@ export const SPAWN = { x: 30 * TILE, y: 42 * TILE + 8 };
 export const map = build();
 export const SEATS = map.seats;
 export const seatById = Object.fromEntries(map.seats.map((s) => [s.id, s]));
+export const plotById = Object.fromEntries(map.farm.map((p) => [p.id, p]));
 
 function build() {
   const ground = [], solid = [], used = [];
@@ -40,7 +41,7 @@ function build() {
     solid.push(new Array(W).fill(false));
     used.push(new Array(W).fill(false));
   }
-  const objects = [], decor = [], seats = [], examines = [], lights = [], arcades = [];
+  const objects = [], decor = [], seats = [], examines = [], lights = [], arcades = [], farm = [];
   const inb = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
   const each = (x0, y0, x1, y1, fn) => {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inb(x, y)) fn(x, y);
@@ -129,9 +130,17 @@ function build() {
   house(34, 28, 5, 4, 'home');
   house(18, 36, 5, 4, 'home2');
   house(35, 36, 5, 4, 'home');
-  // 菜地
-  fill(5, 35, 11, 39, GR.DIRT);
-  for (let y = 35; y <= 39; y += 2) for (let x = 5; x <= 11; x++) decor.push({ kind: 'crop', tx: x, ty: y });
+  // 菜园：三排菜畦（一格一块地，走不上去），中间是田垄；东边是自动浇水的竹管水箱
+  fill(4, 34, 12, 40, GR.DIRT);
+  for (const ty of [35, 37, 39]) for (let tx = 5; tx <= 11; tx++) {
+    block(tx, ty, tx, ty);
+    farm.push({ id: 'p' + (farm.length + 1), tx, ty, x: tx * TILE + 8, y: ty * TILE + 8 });
+  }
+  obj('tank', 13, 35);
+  examines.push({ id: 'tank', x: 13 * TILE + 8, y: 36 * TILE + 4, name: '浇水竹管', lines: ['一只大木桶架在高处，竹管从桶底接出来，沿着每一排菜畦铺开。', '每天下午五点，水闸会自己打开，给整片菜园浇一遍水。', '旁边刻着一行小字：「勤浇的菜，收得多。」'] });
+  obj('scarecrow', 13, 38);
+  examines.push({ id: 'scarecrow', x: 13 * TILE + 8, y: 39 * TILE + 4, name: '稻草人', lines: ['一个戴着旧斗笠的稻草人，衣服是用补丁拼起来的。', '据说是小豆子扎的，他坚持说它叫「大将军」。'] });
+  reserve(3, 33, 14, 41);
 
   // —— 村口牌坊 + 村碑 ——
   obj('gate', 27, 40, 6, 1, {}, false);
@@ -206,7 +215,7 @@ function build() {
     else if (r < 0.17 && !used[y][x]) decor.push({ kind: 'flower', tx: x, ty: y, c: Math.floor(rnd() * 4) });
   }
 
-  return { ground, solid, objects, decor, seats, examines, lights, arcades };
+  return { ground, solid, objects, decor, seats, examines, lights, arcades, farm };
 }
 
 // 脚底碰撞盒（px, py 为脚底中心）

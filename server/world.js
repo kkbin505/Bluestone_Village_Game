@@ -5,6 +5,7 @@ import { FLAGS, npcById } from '../shared/npcs.js';
 import { data, save } from './db.js';
 import { getSessionPlayer } from './auth.js';
 import { createMinigames } from './minigame.js';
+import { createFarm } from './farm.js';
 
 export const EMOTES = ['👋', '🙏', '😄', '❤️', '😳', '💢', '❓', '🎵', '🍵', '💤'];
 const NEAR = 15 * TILE;
@@ -15,7 +16,7 @@ export function createWorld(server, { ai }) {
   const online = new Map();    // playerId -> conn
   const seatOwner = new Map(); // seatId -> playerId
 
-  const pub = (c) => ({ id: c.p.id, name: c.p.name, charId: c.p.charId, sign: c.p.sign, stats: c.p.stats, x: c.x, y: c.y, dir: c.dir, moving: c.moving, seat: c.seat, status: c.status });
+  const pub = (c) => ({ id: c.p.id, name: c.p.name, charId: c.p.charId, sign: c.p.sign, stats: c.p.stats, harvest: c.p.harvest, x: c.x, y: c.y, dir: c.dir, moving: c.moving, seat: c.seat, status: c.status });
   const broadcast = (msg, except) => {
     const s = JSON.stringify(msg);
     for (const c of online.values()) if (c !== except && c.ws.readyState === 1) c.ws.send(s);
@@ -31,7 +32,7 @@ export function createWorld(server, { ai }) {
       for (const p of [pa, pb]) {
         p.stats ||= { w: 0, l: 0, d: 0 };
         if (!winner) p.stats.d++; else if (p.id === winner) p.stats.w++; else p.stats.l++;
-        broadcast({ t: 'profile', id: p.id, sign: p.sign, stats: p.stats });
+        broadcast({ t: 'profile', id: p.id, sign: p.sign, stats: p.stats, harvest: p.harvest });
       }
       save();
       const name = games.NAMES[g.type];
@@ -41,6 +42,8 @@ export function createWorld(server, { ai }) {
       broadcast({ t: 'game_public', table: g.table, a: g.a, b: g.b, winner, text });
     },
   });
+
+  const farm = createFarm({ broadcast, getConn: (id) => online.get(id) });
 
   server.on('upgrade', (req, socket, head) => {
     const reject = (code) => { socket.write(`HTTP/1.1 ${code}\r\n\r\n`); socket.destroy(); };
@@ -77,7 +80,8 @@ export function createWorld(server, { ai }) {
 
     c.send({
       t: 'welcome', time: Date.now(), ai: ai.enabled, emotes: EMOTES,
-      you: { id: p.id, name: p.name, charId: p.charId, sign: p.sign, stats: p.stats, flags: p.flags || {}, x, y, dir: c.dir },
+      farm: farm.snapshot(),
+      you: { id: p.id, name: p.name, charId: p.charId, sign: p.sign, stats: p.stats, harvest: p.harvest, flags: p.flags || {}, x, y, dir: c.dir },
       players: [...online.values()].filter((o) => o !== c).map(pub),
     });
     if (!old) broadcast({ t: 'join', p: pub(c) }, c);
@@ -169,7 +173,7 @@ export function createWorld(server, { ai }) {
       case 'sign': {
         c.p.sign = clean(m.text, 30);
         save();
-        broadcast({ t: 'profile', id: c.p.id, sign: c.p.sign, stats: c.p.stats });
+        broadcast({ t: 'profile', id: c.p.id, sign: c.p.sign, stats: c.p.stats, harvest: c.p.harvest });
         return;
       }
       case 'status': { // 'game' = 正在玩游戏机
@@ -196,6 +200,9 @@ export function createWorld(server, { ai }) {
         }
         return;
       }
+      case 'farm_plant': case 'farm_water': case 'farm_harvest':
+        if (c.seat) return;
+        return farm.handle(c, m);
       case 'game_invite': return games.invite(c, m.game);
       case 'game_accept': return games.accept(c);
       case 'game_decline': return games.decline(c);

@@ -343,6 +343,96 @@ function houseSprite(tw, th, style, sign) {
   return c;
 }
 
+// ================= 菜园 =================
+// 自动浇水的大木桶（架在高处，竹管从桶底接出）
+function tankSprite() {
+  const [c, g] = mk(16, 32);
+  const P = painter(g);
+  P(2, 18, 2, 14, '#6b4a2a'); P(12, 18, 2, 14, '#6b4a2a');          // 腿
+  P(3, 24, 10, 1, '#5a3d22'); P(4, 21, 1, 1, '#5a3d22'); P(11, 21, 1, 1, '#5a3d22');
+  P(1, 5, 14, 14, '#9a6a3a');                                         // 桶身
+  for (let x = 3; x < 15; x += 3) P(x, 5, 1, 14, '#875a30');
+  P(1, 5, 1, 14, '#b8834c');
+  P(1, 7, 14, 1, '#4a3a2a'); P(1, 16, 14, 1, '#4a3a2a');               // 铁箍
+  P(1, 4, 14, 2, '#6b4a2a'); P(2, 4, 12, 1, '#4d8fc0'); P(4, 4, 3, 1, '#8cc4e8'); // 水面
+  P(0, 18, 3, 2, '#9fbf5a'); P(0, 18, 3, 1, '#c3dc7a');                 // 出水竹管
+  P(5, 10, 6, 3, '#c9a25a'); P(6, 11, 4, 1, '#7a4a22');                 // 木牌
+  return c;
+}
+function scarecrowSprite() {
+  const [c, g] = mk(16, 28);
+  const P = painter(g);
+  P(7, 8, 2, 20, '#7a5a32');
+  P(0, 12, 16, 2, '#7a5a32');
+  P(0, 12, 2, 3, '#e6c35a'); P(14, 12, 2, 3, '#e6c35a');               // 稻草手
+  P(3, 11, 10, 8, '#b8483a'); P(3, 11, 10, 1, '#d0604c');               // 衣服
+  P(4, 14, 3, 3, '#e0b04a'); P(10, 16, 2, 2, '#5a7ab0');                // 补丁
+  P(5, 19, 6, 2, '#e6c35a'); P(6, 21, 1, 1, '#e6c35a'); P(9, 21, 1, 1, '#e6c35a');
+  P(5, 5, 6, 6, '#ecd9a4');                                             // 头
+  P(6, 7, 1, 1, '#3a2a1a'); P(9, 7, 1, 1, '#3a2a1a'); P(7, 9, 2, 1, '#c0503c');
+  P(2, 4, 12, 2, '#c9a25a'); P(4, 1, 8, 3, '#c9a25a'); P(4, 3, 8, 1, '#a8823e'); // 斗笠
+  return c;
+}
+
+// 菜畦（干 / 湿）。16×16，画在地面层
+const bedCache = {};
+export function bedSprite(wet) {
+  if (bedCache[wet]) return bedCache[wet];
+  const [c, g] = mk(16, 16);
+  const P = painter(g);
+  const base = wet ? '#5e3b23' : '#8e6239';
+  P(1, 2, 14, 13, base);
+  P(1, 2, 14, 1, wet ? '#7a4f30' : '#a8774a');
+  P(1, 13, 14, 2, wet ? '#432916' : '#6e4a2a');
+  for (const y of [5, 8, 11]) P(2, y, 12, 1, wet ? '#4c2f1b' : '#7a532f');
+  if (wet) { P(4, 6, 1, 1, '#8aa8c0'); P(11, 9, 1, 1, '#8aa8c0'); P(7, 12, 1, 1, '#8aa8c0'); }
+  return (bedCache[wet] = c);
+}
+
+// 作物：16×20，底边对齐菜畦底边。stage 0 种子 / 1 发芽 / 2 长叶 / 3 成熟
+const cropCache = {};
+export function cropSprite(crop, st) {
+  const key = crop + st;
+  if (cropCache[key]) return cropCache[key];
+  const [c, g] = mk(16, 20);
+  const P = painter(g);
+  const leaf = '#5e9e3c', leaf2 = '#7dc25a', dark = '#3f7a2e';
+  if (st === 0) {
+    P(5, 13, 6, 2, '#6e4a2c'); P(6, 12, 4, 1, '#7d5634');
+    P(7, 11, 1, 1, leaf2); P(9, 12, 1, 1, leaf2);
+  } else if (st === 1) {
+    P(5, 14, 6, 1, '#6e4a2c');
+    P(7, 10, 1, 4, leaf); P(5, 9, 2, 2, leaf2); P(8, 8, 2, 2, leaf2); P(4, 9, 1, 1, leaf);
+  } else if (crop === 'cabbage') {
+    if (st === 2) { P(4, 10, 8, 5, leaf); P(5, 9, 6, 1, leaf); P(6, 10, 4, 3, '#a9d98a'); P(3, 12, 1, 2, dark); P(12, 12, 1, 2, dark); }
+    else {
+      P(2, 9, 12, 7, leaf); P(1, 11, 14, 4, leaf); P(1, 14, 14, 1, dark);
+      P(4, 6, 8, 8, '#cfe8a8'); P(5, 5, 6, 1, '#cfe8a8'); P(4, 11, 8, 2, '#a9d07e');
+      P(7, 6, 1, 7, '#e6f4cc'); P(5, 8, 1, 1, '#a9d07e'); P(10, 8, 1, 1, '#a9d07e');
+    }
+  } else if (crop === 'carrot') {
+    const tops = st === 2 ? [[5, 7], [7, 5], [9, 6], [11, 8]] : [[3, 5], [5, 3], [7, 2], [9, 3], [11, 4], [12, 6]];
+    for (const [x, y] of tops) { P(x, y, 1, 14 - y, leaf); P(x - 1, y, 1, 1, leaf2); P(x + 1, y + 2, 1, 1, leaf2); P(x - 1, y + 4, 1, 1, leaf2); }
+    if (st === 3) { P(5, 12, 6, 3, '#e8742a'); P(6, 15, 4, 1, '#c85d1d'); P(6, 12, 1, 2, '#f39a55'); }
+  } else if (crop === 'tomato') {
+    P(11, st === 2 ? 4 : 1, 1, 14, '#8a6a3c');                         // 竹竿
+    P(5, 5, 5, 3, leaf); P(4, 9, 6, 3, leaf); P(7, 12, 5, 2, leaf); P(6, 3, 3, 2, leaf2); P(9, 7, 2, 2, leaf2);
+    P(7, 5, 1, 9, dark);
+    if (st === 2) { P(9, 9, 2, 2, '#9ccf5a'); P(4, 12, 2, 2, '#9ccf5a'); }
+    else for (const [x, y] of [[3, 6], [9, 9], [4, 12], [10, 3]]) { P(x, y, 3, 3, '#e2382f'); P(x, y + 2, 3, 1, '#b82a24'); P(x, y, 1, 1, '#f5867a'); P(x + 1, y - 1, 1, 1, dark); }
+  } else if (crop === 'pumpkin') {
+    P(2, 10, 5, 4, leaf); P(10, 9, 5, 4, leaf); P(3, 10, 2, 1, leaf2); P(11, 9, 2, 1, leaf2);
+    P(6, 13, 5, 1, dark); P(5, 12, 1, 1, dark);
+    if (st === 2) { P(7, 9, 2, 2, '#f2c94c'); P(8, 10, 1, 1, '#e08a2a'); }
+    else {
+      P(3, 9, 10, 6, '#e8862a'); P(4, 8, 8, 1, '#e8862a'); P(4, 15, 8, 1, '#c86a1c');
+      P(6, 9, 1, 6, '#c86a1c'); P(9, 9, 1, 6, '#c86a1c'); P(4, 10, 1, 2, '#f5a855');
+      P(7, 6, 2, 3, '#5a7a2e'); P(12, 8, 3, 3, leaf);
+    }
+  }
+  return (cropCache[key] = c);
+}
+
 const spriteCache = new Map();
 let simple;
 export function objectSprite(o) {
@@ -359,6 +449,8 @@ export function objectSprite(o) {
       case 'pine': s = pineSprite(); break;
       case 'boat': s = boatSprite(); break;
       case 'arcade': s = arcadeSprite(); break;
+      case 'tank': s = tankSprite(); break;
+      case 'scarecrow': s = scarecrowSprite(); break;
       case 'gate': s = gateSprite(); break;
       case 'rail': s = railSprite(o.tw); break;
       default: s = simple[o.kind];
