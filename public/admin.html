@@ -20,6 +20,7 @@
   </form>
 
   <div id="panel" class="hidden">
+    <button class="btn" id="enterBtn" type="button" style="width:100%;margin-bottom:14px">以村长身份进村 →</button>
     <form id="newForm" style="display:flex;gap:8px;align-items:flex-end">
       <div style="flex:1">
         <label for="note">新邀请（备注是谁）</label>
@@ -114,6 +115,10 @@ $('loginBox').onsubmit = async (e) => {
   e.preventDefault();
   try { await api('/api/admin/login', { key: $('key').value }); $('key').value = ''; refresh(); }
   catch (err) { $('loginErr').textContent = err.message; }
+};
+$('enterBtn').onclick = async () => {
+  try { await api('/api/admin/enter', {}); location.href = '/'; }
+  catch (e) { if (e.status === 403) refresh(); else alert(e.message); }
 };
 $('newForm').onsubmit = async (e) => {
   e.preventDefault();

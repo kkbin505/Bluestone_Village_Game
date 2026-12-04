@@ -130,6 +130,27 @@ app.post('/api/admin/invites/:token/:action', admin, (req, res) => {
   save();
   res.json({ ok: true });
 });
+// 村长直接进村：首次自动生成一个「村长」专用邀请和角色，之后每台已登录管理页的设备都可一键进入
+app.post('/api/admin/enter', admin, (req, res) => {
+  let inv = data.invites[data.adminInvite];
+  if (!inv || inv.status === 'revoked' || !data.players[inv.playerId]) {
+    const token = newId(16);
+    const taken = new Set(Object.values(data.players).map((o) => o.name));
+    let name = '村长';
+    for (let n = 2; taken.has(name); n++) name = `村长${n}`;
+    const p = {
+      id: newId(8), name, charId: 'shusheng', sign: '', invite: token,
+      x: SPAWN.x, y: SPAWN.y, dir: 3, flags: {}, stats: { w: 0, l: 0, d: 0 }, created: Date.now(),
+    };
+    data.players[p.id] = p;
+    inv = data.invites[token] = { token, note: '村长（本人）', status: 'bound', playerId: p.id, created: Date.now(), boundAt: Date.now() };
+    data.adminInvite = token;
+  }
+  inv.status = 'bound'; // 被「重置」过也直接恢复
+  save();
+  createSession(res, inv.playerId);
+  res.json({ ok: true });
+});
 app.get('/api/admin/qr/:token', admin, async (req, res) => {
   if (!data.invites[req.params.token]) return res.status(404).end();
   const png = await QRCode.toBuffer(joinUrl(req.params.token), { width: 480, margin: 2 });
