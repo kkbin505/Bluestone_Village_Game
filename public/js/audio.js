@@ -42,7 +42,7 @@ function woof(t, vol) {
   n.start(t);
 }
 
-// 领铜钱：两声清脆的“叮叮”
+// 领金穗：两声清脆的“叮叮”
 export function playCoin() {
   if (!ac || ac.state !== 'running') return;
   const t0 = ac.currentTime + 0.02;

@@ -16,7 +16,7 @@ export const PLACES = [
   { id: 'farm', icon: '🥬', name: '菜园', tip: '种菜、浇水、收菜', ...at([8, 34]) },
   { id: 'gate', icon: '⛩️', name: '村口', tip: '牌坊和村碑', x: SPAWN.x, y: SPAWN.y },
   { id: 'arcade', icon: '🎮', name: '游艺坊', tip: '玩 FC 游戏机', ...at(SPOTS.arcade) },
-  { id: 'burger', icon: '🍔', name: '汉堡铺', tip: '每天打卡领铜钱、吃汉堡', ...at([SPOTS.burger[0], SPOTS.burger[1] + 1]) },
+  { id: 'burger', icon: '🍔', name: '汉堡铺', tip: '1 金穗一个汉堡', ...at([SPOTS.burger[0], SPOTS.burger[1] + 1]) },
   { id: 'cliff', icon: '🌅', name: '观日崖', tip: '坐下看海上落日', ...at([11, 55]) },
   { id: 'pier', icon: '⚓', name: '栈桥', tip: '走到头看海', ...at([36, 58]) },
 ];

@@ -3,6 +3,7 @@ import { charById } from '/shared/characters.js';
 import { seatById } from '/shared/map.js';
 import { CROPS, MAX_PLOTS, stage, isRipe, yieldOf, canHarvest, othersMayPickAt, dayKey, fmtDur, fmtHour } from '/shared/farm.js';
 import { charSheet, FW } from './sprites.js';
+import { CUR_ICON, money } from '/shared/shop.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -213,8 +214,7 @@ export function createUI({ S, send, onFx }) {
     send({ t: 'ai', npc: D.npc.id, text });
   };
   function shopReply(m) {
-    S.me.coins = m.coins; S.me.checkin = m.checkin;
-    if (m.gained) toast(`🪙 +${m.gained} 个铜钱`);
+    S.me.coins = m.coins;
     if (D.npc?.id !== 'burger') return;
     D.pages = [m.text];
     D.page = 0;
@@ -270,7 +270,7 @@ export function createUI({ S, send, onFx }) {
     info.appendChild(el('div', 'stats', `茶桌战绩：胜 ${st.w} · 负 ${st.l} · 平 ${st.d}`));
     const hv = Object.entries(p.harvest || {}).filter(([k, n]) => CROPS[k] && n > 0);
     info.appendChild(el('div', 'stats', `菜园收成：${hv.length ? hv.map(([k, n]) => `${CROPS[k].icon}×${n}`).join(' ') : '还没有'}`));
-    info.appendChild(el('div', 'stats', (isMe ? `钱袋：🪙 ${S.me.coins || 0} 个铜钱 · ` : '') + `吃过汉堡：🍔 ${p.burgers || 0} 个`));
+    info.appendChild(el('div', 'stats', (isMe ? `钱袋：${CUR_ICON} ${money(S.me.coins || 0)} · ` : '') + `吃过汉堡：🍔 ${p.burgers || 0} 个`));
     if (isMe) {
       const f = el('form', 'sign');
       const inp = el('input'); inp.maxLength = 30; inp.placeholder = '写一句签名…'; inp.value = p.sign || '';
