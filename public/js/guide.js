@@ -59,6 +59,16 @@ function pathFrom(d, px, py, max = 14) {
   return out;
 }
 
+// 地图底图：地面缩小后，把房子和树画成色块。sc = 每格多少像素
+export function drawMapBase(g, groundCanvas, sc) {
+  g.imageSmoothingEnabled = true;
+  g.drawImage(groundCanvas, 0, 0, W * sc, H * sc);
+  for (const o of map.objects) {
+    if (o.kind === 'house') { g.fillStyle = '#8a4a34'; g.fillRect(o.tx * sc, (o.ty - 1) * sc, o.tw * sc, (o.th + 1) * sc); }
+    else if (['tree', 'bamboo', 'pine', 'bigtree'].includes(o.kind)) { g.fillStyle = 'rgba(40,90,45,.75)'; g.fillRect(o.tx * sc, o.ty * sc, o.tw * sc, o.th * sc); }
+  }
+}
+
 export function createGuide({ S, send, toast, groundCanvas, isBusy }) {
   const touch = () => document.body.classList.contains('touch');
 
@@ -90,13 +100,7 @@ export function createGuide({ S, send, toast, groundCanvas, isBusy }) {
     const cv = el('canvas');
     cv.width = W * SC; cv.height = H * SC;
     const g = cv.getContext('2d');
-    g.imageSmoothingEnabled = true;
-    g.drawImage(groundCanvas, 0, 0, cv.width, cv.height);
-    // 房子和树：小地图上画成色块
-    for (const o of map.objects) {
-      if (o.kind === 'house') { g.fillStyle = '#8a4a34'; g.fillRect(o.tx * SC, (o.ty - 1) * SC, o.tw * SC, (o.th + 1) * SC); }
-      else if (['tree', 'bamboo', 'pine', 'bigtree'].includes(o.kind)) { g.fillStyle = 'rgba(40,90,45,.75)'; g.fillRect(o.tx * SC, o.ty * SC, o.tw * SC, o.th * SC); }
-    }
+    drawMapBase(g, groundCanvas, SC);
     const k = SC / TILE;
     for (const p of S.others.values()) { g.fillStyle = '#fff'; g.fillRect(p.x * k - 2, p.y * k - 2, 4, 4); }
     g.font = '15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
