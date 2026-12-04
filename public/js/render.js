@@ -76,11 +76,13 @@ export function createRenderer(canvas) {
   const toScreen = (x, y) => [(x - cam.x) * scale, (y - cam.y) * scale];
   const toWorld = (sx, sy) => [sx * dpr / scale + cam.x, sy * dpr / scale + cam.y];
 
-  function drawChar(look, x, y, dir, moving, seat, t, phase = 0) {
+  // step 是已经走过的像素数：脚步跟着实际走的距离换帧，走得慢脚步也慢，不会“滑冰”
+  const STRIDE = 5.5;
+  function drawChar(look, x, y, dir, moving, seat, step = 0) {
     const sheet = charSheet(look);
     let col = 0, row = dir;
     if (seat) { row = 4; col = dir; }
-    else if (moving) col = [1, 0, 2, 0][Math.floor((t + phase) / 140) % 4];
+    else if (moving) col = [1, 2, 3, 2][Math.floor(step / STRIDE) % 4];
     const sx = Math.round(x) - FW / 2, sy = Math.round(y) - FH + 1 + (seat ? 2 : 0);
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
     ctx.fillRect(Math.round(x) - 5, Math.round(y) - 1, 10, 2);
@@ -213,11 +215,11 @@ export function createRenderer(canvas) {
         } else if (n.npc.kind === 'cat') {
           ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(Math.round(n.x) - 6, Math.round(n.y) - 1, 12, 2);
           ctx.drawImage(cats[Math.floor(t / 700) % 2], Math.round(n.x) - 7, Math.round(n.y) - 10);
-        } else drawChar(n.npc.look, n.x, n.y, n.dir, n.moving, null, t);
+        } else drawChar(n.npc.look, n.x, n.y, n.dir, n.moving, null, (serverNow / 1000) * (n.npc.speed || 20));
       } else {
         const p = e.p;
         const look = charById[p.charId]?.look;
-        if (look) drawChar(look, p.x, p.y, p.dir, p.moving, p.seat, t, p.phase || 0);
+        if (look) drawChar(look, p.x, p.y, p.dir, p.walking, p.seat, p.step || 0);
       }
     }
 

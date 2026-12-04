@@ -51,7 +51,7 @@ if (info.status === 'new') {
     cv.width = 16; cv.height = 24;
     const g = cv.getContext('2d');
     let f = 0;
-    const draw = () => { g.clearRect(0, 0, 16, 24); g.drawImage(charSheet(c.look), [0, 1, 0, 2][f++ % 4] * 16, 0, 16, 24, 0, 0, 16, 24); };
+    const draw = () => { g.clearRect(0, 0, 16, 24); g.drawImage(charSheet(c.look), [1, 2, 3, 2][f++ % 4] * 16, 0, 16, 24, 0, 0, 16, 24); };
     draw();
     setInterval(draw, 220);
     const t = document.createElement('div'); t.className = 't'; t.textContent = c.title;
