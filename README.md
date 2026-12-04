@@ -53,7 +53,9 @@ npm start
    ```bash
    docker compose -f deploy/docker-compose.yml --env-file .env up -d --build
    ```
-5. 访问 `https://你的域名/admin` 生成邀请。
+5. 生成邀请：管理页默认只对本机、内网（192.168.x / 10.x 等）和 Tailscale（100.x）开放，从公网打开会显示 404。
+   - 推荐：用 Tailscale 等内网方式访问 `/admin`；
+   - 或者在 `.env` 里设 `ADMIN_PUBLIC=1` 后访问 `https://你的域名/admin`（这时请务必用一个很长的 ADMIN_KEY；输错 5 次会锁 15 分钟）。
 
 数据保存在项目的 `data/db.json`，聊天记录永久保存在 `data/chat.jsonl`（每行一条），记得定期备份。更新代码后重复第 4 步即可。
 > 国内云服务器使用 80/443 端口通常需要域名备案。

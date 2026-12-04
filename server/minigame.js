@@ -1,5 +1,6 @@
 // 茶馆双人小游戏：猜拳（三局两胜）、掷骰子（两颗比大小）。全部由服务端裁决。
 import { SEATS } from '../shared/map.js';
+import { own } from './own.js';
 
 const RPS = ['rock', 'paper', 'scissors'];
 const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
@@ -33,7 +34,7 @@ export function createMinigames({ getConn, seatOwner, broadcast, onResult }) {
   }
 
   function invite(conn, type) {
-    if (!NAMES[type]) return;
+    if (!own(NAMES, type)) return;
     const t = tableOf(conn);
     if (!t) return send(conn, { ev: 'error', msg: '先在茶桌边坐下吧' });
     const opp = opponentOf(conn);

@@ -1,15 +1,17 @@
 // 青石村服务端入口
 import express from 'express';
 import http from 'node:http';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { data, load, save, saveNow } from './db.js';
-import { newId, getSessionPlayer, createSession, dropSessions, adminLogin, isAdmin } from './auth.js';
+import { newId, getSessionPlayer, createSession, dropSessions, adminLogin, adminLogout, isAdmin, initAdmin } from './auth.js';
 import { createWorld } from './world.js';
 import { createAI } from './npcAi.js';
 import { charById } from '../shared/characters.js';
 import { SPAWN } from '../shared/map.js';
+import { own } from './own.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = +process.env.PORT || 3000;
@@ -17,19 +19,31 @@ const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replac
 const page = (name) => path.join(ROOT, 'public', name);
 
 load();
+initAdmin();
 const app = express();
-app.set('trust proxy', 1);
+// 只信任本机和内网里的反向代理（Caddy、cloudflared）给的 X-Forwarded-For。
+// 以前是「信任 1 跳」：直接连到 Node 的人自己带一个 X-Forwarded-For: 127.0.0.1 就能冒充本机。
+app.set('trust proxy', 'loopback, uniquelocal');
 app.disable('x-powered-by');
 app.use(express.json({ limit: '10kb' }));
 app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' });
   next();
 });
-// 管理页只给内网（Tailscale）用：经 Cloudflare 进来的请求一律带 Cf-Connecting-Ip，看到就当公网，管理路径直接 404。
+// 管理页只给本机 / 内网 / Tailscale 用：要求访问者的 IP 确实是内网地址，而且请求不是经 Cloudflare 来的。
+// 以前只看有没有 Cf-Connecting-Ip 头，绕开 Cloudflare 直连服务器 IP 就没有这个头，管理页照样能打开。
 // 想放开公网访问可设 ADMIN_PUBLIC=1。
+const INTERNAL = new net.BlockList();
+for (const [a, n] of [['127.0.0.0', 8], ['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16], ['169.254.0.0', 16], ['100.64.0.0', 10]]) INTERNAL.addSubnet(a, n, 'ipv4'); // 100.64/10：Tailscale
+for (const [a, n] of [['::1', 128], ['fc00::', 7], ['fe80::', 10]]) INTERNAL.addSubnet(a, n, 'ipv6'); // fc00::/7 含 Tailscale 的 fd7a:115c:a1e0::/48
+function isInternal(ip = '') {
+  ip = ip.replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '');
+  const v = net.isIP(ip);
+  return v ? INTERNAL.check(ip, v === 4 ? 'ipv4' : 'ipv6') : false;
+}
 const ADMIN_PATH = /^\/+(admin|api\/+admin)/i;
 app.use((req, res, next) => {
-  if (process.env.ADMIN_PUBLIC === '1' || !req.headers['cf-connecting-ip']) return next();
+  if (process.env.ADMIN_PUBLIC === '1' || (!req.headers['cf-connecting-ip'] && isInternal(req.ip))) return next();
   let p = req.path;
   try { p = decodeURIComponent(p); } catch { /* 坏编码按原样判断 */ }
   if (ADMIN_PATH.test(p)) return res.status(404).end();
@@ -46,7 +60,7 @@ app.get('/', (req, res) => {
   res.sendFile(page('index.html'));
 });
 app.get('/join/:token', (req, res) => {
-  const inv = data.invites[req.params.token];
+  const inv = own(data.invites, req.params.token);
   if (!inv || inv.status === 'revoked') return res.redirect('/denied?r=invalid');
   if (inv.status === 'bound') {
     const me = getSessionPlayer(req);
@@ -65,7 +79,7 @@ app.use(express.static(path.join(ROOT, 'public'), { index: false, extensions: []
 
 // ---------- 玩家 API ----------
 app.get('/api/invite/:token', (req, res) => {
-  const inv = data.invites[req.params.token];
+  const inv = own(data.invites, req.params.token);
   if (!inv || inv.status !== 'unused') return res.json({ status: 'invalid' });
   const p = inv.playerId && data.players[inv.playerId];
   res.json(p ? { status: 'returning', name: p.name, charId: p.charId } : { status: 'new' });
@@ -73,7 +87,7 @@ app.get('/api/invite/:token', (req, res) => {
 
 app.post('/api/join', (req, res) => {
   const { token, charId } = req.body || {};
-  const inv = data.invites[token];
+  const inv = own(data.invites, token);
   if (!inv || inv.status !== 'unused') return res.status(403).json({ error: '邀请码无效或已被使用' });
 
   let p = inv.playerId && data.players[inv.playerId];
@@ -81,7 +95,7 @@ app.post('/api/join', (req, res) => {
     const name = String(req.body.name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim();
     if (name.length < 1 || name.length > 8) return res.status(400).json({ error: '名字需要 1–8 个字' });
     if (Object.values(data.players).some((o) => o.name === name)) return res.status(400).json({ error: '这个名字已经有人用了' });
-    if (!charById[charId]) return res.status(400).json({ error: '请选择角色' });
+    if (!own(charById, charId)) return res.status(400).json({ error: '请选择角色' });
     p = {
       id: newId(8), name, charId, sign: '', invite: token,
       x: SPAWN.x, y: SPAWN.y, dir: 3, flags: {}, stats: { w: 0, l: 0, d: 0 }, created: Date.now(),
@@ -96,8 +110,13 @@ app.post('/api/join', (req, res) => {
 
 // ---------- 管理 API ----------
 app.post('/api/admin/login', (req, res) => {
-  if (adminLogin(String(req.body?.key || ''), res)) res.json({ ok: true });
-  else res.status(403).json({ error: '密钥错误' });
+  const r = adminLogin(String(req.body?.key || ''), req, res);
+  if (r.ok) res.json({ ok: true });
+  else res.status(r.status).json({ error: r.error });
+});
+app.post('/api/admin/logout', (req, res) => {
+  adminLogout(req, res);
+  res.json({ ok: true });
 });
 const admin = (req, res, next) => (isAdmin(req) ? next() : res.status(403).json({ error: '未登录' }));
 const joinUrl = (token) => `${PUBLIC_URL}/join/${token}`;
@@ -119,7 +138,7 @@ app.post('/api/admin/invites', admin, (req, res) => {
   res.json({ token, url: joinUrl(token) });
 });
 app.post('/api/admin/invites/:token/:action', admin, (req, res) => {
-  const inv = data.invites[req.params.token];
+  const inv = own(data.invites, req.params.token);
   if (!inv) return res.status(404).json({ error: '不存在' });
   const pid = inv.playerId;
   switch (req.params.action) {
@@ -165,7 +184,7 @@ app.post('/api/admin/enter', admin, (req, res) => {
   res.json({ ok: true });
 });
 app.get('/api/admin/qr/:token', admin, async (req, res) => {
-  if (!data.invites[req.params.token]) return res.status(404).end();
+  if (!own(data.invites, req.params.token)) return res.status(404).end();
   const png = await QRCode.toBuffer(joinUrl(req.params.token), { width: 480, margin: 2 });
   res.type('png').send(png);
 });

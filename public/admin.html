@@ -34,6 +34,7 @@
         <tbody id="rows"></tbody>
       </table>
     </div>
+    <button class="btn alt" id="logoutBtn" type="button" style="width:100%;margin-top:14px">退出管理</button>
     <p class="sub" style="font-size:12px;margin-top:14px">
       「作废」：立刻踢下线并永久失效。「重置」：对方换手机时用，保留角色，用同一个二维码在新设备重新进入。
     </p>
@@ -119,6 +120,11 @@ $('loginBox').onsubmit = async (e) => {
 $('enterBtn').onclick = async () => {
   try { await api('/api/admin/enter', {}); location.href = '/'; }
   catch (e) { if (e.status === 403) refresh(); else alert(e.message); }
+};
+$('logoutBtn').onclick = async () => {
+  await api('/api/admin/logout', {}).catch(() => {});
+  $('panel').classList.add('hidden');
+  $('loginBox').classList.remove('hidden');
 };
 $('newForm').onsubmit = async (e) => {
   e.preventDefault();
