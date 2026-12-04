@@ -1,7 +1,9 @@
 // NPC AI 闲聊：支持 OpenAI、通义千问（DashScope OpenAI 兼容接口）和 Claude（server/claudeAi.js）
 import { WORLD_LORE } from '../shared/npcs.js';
 import { charById } from '../shared/characters.js';
-import { createClaude, CLAUDE_DEFAULT_MODEL } from './claudeAi.js';
+
+// Claude 默认用最便宜的 Haiku 5.5；SDK 只在配置了 Claude 密钥后才加载，没装也不影响开服
+const CLAUDE_DEFAULT_MODEL = 'claude-haiku-5-5';
 
 const PRESETS = {
   openai: {
@@ -33,11 +35,14 @@ export function createAI(env = process.env) {
   const claudeKey = env.CLAUDE_API_KEY || env.ANTHROPIC_API_KEY;
   if (claudeKey) {
     const model = env.CLAUDE_MODEL || CLAUDE_DEFAULT_MODEL;
-    const claude = createClaude({ apiKey: claudeKey, model });
+    let claude; // 第一次用到时再加载 SDK
     // Claude 的 system 单独传，messages 只含 user / assistant
     providers.push({
       name: 'claude', label: 'Claude', model,
-      call: ([sys, ...rest]) => claude.reply(sys.content, rest),
+      async call([sys, ...rest]) {
+        claude ||= (await import('./claudeAi.js')).createClaude({ apiKey: claudeKey, model });
+        return claude.reply(sys.content, rest);
+      },
     });
   }
   // 主用方排在最前，其余作为失败时的备用
