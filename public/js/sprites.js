@@ -286,6 +286,7 @@ const HOUSE_STYLE = {
   home: { wall: '#cdbb9a', roof: '#5a5049', ridge: '#433b35', wood: '#6b4a2f' },
   home2: { wall: '#c9b597', roof: '#6b4a3a', ridge: '#4f3529', wood: '#5e3f28' },
   arcade: { wall: '#dcc6a0', roof: '#7a2f2f', ridge: '#5a2020', wood: '#4a2a1a' },
+  burger: { wall: '#ecd9ae', roof: '#b8502e', ridge: '#7c2e1a', wood: '#5a3420' },
 };
 
 function arcadeSprite() {
@@ -338,6 +339,13 @@ function houseSprite(tw, th, style, sign) {
     P(cx - 10, rb + 3, 20, 13, '#2c2a3a'); P(cx - 10, rb + 3, 20, 1, '#d9b44a'); P(cx - 10, rb + 15, 20, 1, '#d9b44a');
     g.fillStyle = '#e6c35c'; g.font = 'bold 10px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(sign, cx, rb + 10);
+  }
+  if (style === 'burger') { // 门边挂一块小汉堡招牌
+    for (const lx of [10, Wd - 18]) {
+      P(lx + 3, rb, 1, 3, '#2a2a2a');
+      P(lx, rb + 3, 8, 3, '#d9963a'); P(lx + 1, rb + 3, 6, 1, '#f0c070');
+      P(lx, rb + 6, 8, 1, '#5aa83a'); P(lx, rb + 7, 8, 2, '#7a3a1e'); P(lx, rb + 9, 8, 2, '#d9963a');
+    }
   }
   if (style === 'tea' || style === 'arcade') for (const lx of [10, Wd - 16]) { P(lx + 2, rb, 1, 3, '#2a2a2a'); P(lx, rb + 3, 6, 8, '#c8362f'); P(lx + 1, rb + 5, 3, 4, '#f06a4f'); }
   return c;

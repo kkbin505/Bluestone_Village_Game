@@ -23,7 +23,7 @@ export const riverX = (y) => 44 + Math.round(Math.sin(y / 5) * 1.4);
 // NPC 站位（格子坐标），供地图预留空地
 export const SPOTS = {
   tea: [14, 12], doc: [20, 12], teacher: [41, 12], laundry: [42, 30], story: [33, 37],
-  catBamboo: [54, 7], catHome: [41, 31], fisher: [34, 55], arcade: [36, 52],
+  catBamboo: [54, 7], catHome: [41, 31], fisher: [34, 55], arcade: [36, 52], burger: [23, 49],
 };
 export const KID_PATH = [[26, 16], [26, 20], [33, 20], [33, 16]];
 
@@ -184,6 +184,10 @@ function build() {
     lights.push({ x: x * TILE + 8, y: 50 * TILE - 6, r: 30 });
   });
   lights.push({ x: 34 * TILE, y: 47 * TILE, r: 40 }, { x: 39 * TILE, y: 47 * TILE, r: 40 });
+  // —— 汉堡铺：在游艺坊对面、路的西边。掌柜站在门口木台上 ——
+  house(20, 45, 7, 4, 'burger', '堡');
+  fill(19, 49, 27, 50, GR.WOOD);
+  lights.push({ x: 21 * TILE, y: 47 * TILE, r: 40 }, { x: 26 * TILE, y: 47 * TILE, r: 40 });
 
   // 村子与海边之间的一排树
   for (let x = 2; x < W - 2; x++) for (const y of [43, 44]) if (!used[y][x]) obj('tree', x, y, 1, 1, { v: (x + y) % 3 });

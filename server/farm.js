@@ -8,7 +8,7 @@ const GROW = Number(process.env.FARM_GROW_MINUTES) > 0 ? Number(process.env.FARM
 const WATER_HOUR = process.env.FARM_WATER_HOUR ? Number(process.env.FARM_WATER_HOUR) : DEFAULT_WATER_HOUR;
 const REACH = 36;
 
-export function createFarm({ broadcast, getConn }) {
+export function createFarm({ broadcast, profileMsg, getConn }) {
   data.farm ||= { plots: {}, autoDay: '', autoAt: 0 };
   const F = data.farm;
 
@@ -63,7 +63,7 @@ export function createFarm({ broadcast, getConn }) {
         delete F.plots[spot.id];
         save();
         update(spot.id, 'harvest', me.id);
-        broadcast({ t: 'profile', id: me.id, sign: me.sign, stats: me.stats, harvest: me.harvest });
+        broadcast(profileMsg(me));
         const c2 = CROPS[p.crop];
         c.send({ t: 'sys', text: `🧺 收获了 ${n} ${c2.unit}${c2.name}！` });
         const whose = p.owner === me.id ? '' : `（${p.ownerName} 种的）`;
