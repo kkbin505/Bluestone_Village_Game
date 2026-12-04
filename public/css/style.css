@@ -224,6 +224,7 @@ body.vista #guide, body.chatting #guide { display: none; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 214, 90, .9); } 50% { box-shadow: 0 0 0 12px rgba(255, 214, 90, 0); } }
 /* 指路与地图 */
 #navChip { color: #ffe08a !important; }
+#adminBtn { text-decoration: none; }
 .mapcard { position: relative; background: var(--paper); border: 3px solid var(--wood); outline: 2px solid var(--gold); outline-offset: -7px; border-radius: 12px; padding: 16px; width: min(640px, 94vw); max-height: 92vh; overflow-y: auto; }
 .mapcard h3 { margin: 0 0 2px; color: var(--red); }
 .maphint { font-size: 12px; color: #6a5a48; margin: 2px 0 8px; }
