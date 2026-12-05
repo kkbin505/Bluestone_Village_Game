@@ -127,11 +127,19 @@ app.post('/api/admin/invites/:token/:action', admin, (req, res) => {
       inv.status = 'revoked';
       if (pid) { world.kick(pid, '你的邀请已被作废'); dropSessions(pid); }
       break;
-    case 'reset': // 重置绑定：保留角色，可用同一二维码在新设备登录
+    case 'reset': { // 重置绑定：保留角色，换一个新二维码在新设备登录
       if (inv.status === 'revoked') return res.status(400).json({ error: '已作废的邀请不能重置' });
-      inv.status = 'unused';
       if (pid) { world.kick(pid, '你的账号已在新设备重新绑定'); dropSessions(pid); }
-      break;
+      // 旧二维码同时作废：否则谁拿到旧链接（截图、聊天记录里的）谁就能先一步绑走这个角色，连同他的聊天记录
+      const old = inv.token, token = newId(16);
+      delete data.invites[old];
+      Object.assign(inv, { token, status: 'unused', resetAt: Date.now() });
+      data.invites[token] = inv;
+      if (pid && data.players[pid]) data.players[pid].invite = token;
+      if (data.adminInvite === old) data.adminInvite = token;
+      save();
+      return res.json({ ok: true, token, url: joinUrl(token) });
+    }
     case 'delete':
       if (inv.status !== 'revoked') return res.status(400).json({ error: '请先作废再删除' });
       delete data.invites[inv.token];

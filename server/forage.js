@@ -100,6 +100,7 @@ export function createForage({ broadcast }) {
     save();
     broadcast({ t: 'emote', id: c.p.id, e: it.icon });
     c.send({ t: 'fish_res', ok: true, kind: k, text: it.price > 0 ? `🎣 钓到一条${it.name}！汉堡铺收 ${money(it.price)}` : '🎣 钓上来一只……破草鞋。' });
+    return true;
   }
   // 钓鱼时走开就算收竿
   function onMove(c) {

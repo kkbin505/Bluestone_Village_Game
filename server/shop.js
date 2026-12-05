@@ -29,6 +29,10 @@ export function createShop({ broadcast, sendProfile }) {
     if (Math.hypot(npc.x - c.x, npc.y - c.y) > SHOP_REACH) return reply(false, '（离柜台太远了，走近一点吧）');
     p.coins ||= 0;
     if (m.act === 'burger') {
+      // 每个汉堡都会向全村广播一次 🍔，限一下速
+      const now = Date.now();
+      if (now - (c.lastBurger || 0) < 1000) return reply(false, '慢点吃，别噎着，这个还没咽下去呢！');
+      c.lastBurger = now;
       if (p.coins < BURGER_PRICE) return reply(false, `哎呀，客官的${CUR}不够啦。明天进村还会再领 ${money(DAILY_COINS)}，我给您留个最大的！`);
       p.coins -= BURGER_PRICE;
       p.burgers = (p.burgers || 0) + 1;
