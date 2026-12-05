@@ -51,8 +51,27 @@ export function createWorld(server, { ai }) {
 
   const farm = createFarm({ broadcast, profileMsg, getConn: (id) => online.get(id) });
   const forage = createForage({ broadcast });
-  const sendProfileLater = (c) => broadcast(profileMsg(c.p));
-  const shop = createShop({ broadcast, sendProfile: (c) => broadcast(profileMsg(c.p)) });
+  // 会发给全村的消息要限频：令牌桶每秒放行 20 条，不限的话一个人就能让服务器每秒往每个人那儿推 20 条。
+  // cooldown：距上次放行不到 ms 就拒绝（适合拒了也不会和客户端对不上的操作）。
+  const cooldown = (c, key, ms) => {
+    const t = (c.cd ||= {}), now = Date.now();
+    if (now - (t[key] || 0) < ms) return false;
+    t[key] = now;
+    return true;
+  };
+  // throttle：每 ms 最多执行一次 fn；期间的改动合并到最后补发一次，客户端最终总能看到最新状态
+  const throttle = (c, key, ms, fn) => {
+    const t = (c.thr ||= {}), s = (t[key] ||= { last: 0, timer: null });
+    const wait = s.last + ms - Date.now();
+    if (wait <= 0) { s.last = Date.now(); fn(); return; }
+    s.timer ||= setTimeout(() => {
+      s.timer = null;
+      s.last = Date.now();
+      if (online.get(c.p.id) === c) fn();
+    }, wait);
+  };
+  const sendProfile = (c) => throttle(c, 'profile', 1000, () => broadcast(profileMsg(c.p)));
+  const shop = createShop({ broadcast, sendProfile });
   const chatlog = createChatLog();
   const library = createLibrary({ ai, clean, getConns: () => online.values() });
 
@@ -176,6 +195,8 @@ export function createWorld(server, { ai }) {
         const s = seatById[m.seat];
         if (!s || c.seat || seatOwner.has(s.id)) return c.send({ t: 'sys', text: '这个位置有人了' });
         if (Math.hypot(s.x - c.x, s.y - c.y) > 40) return;
+        // 只限「坐下」：「起身」客户端是先自己站起来再告诉服务端的，拒了会对不上
+        if (!cooldown(c, 'sit', 1000)) return c.send({ t: 'sys', text: '刚起身，歇一歇再坐吧' });
         seatOwner.set(s.id, c.p.id);
         Object.assign(c, { seat: s.id, x: s.x, y: s.y, dir: s.dir, moving: false });
         broadcast({ t: 'seat', id: c.p.id, seat: s.id, x: s.x, y: s.y, dir: s.dir });
@@ -189,16 +210,18 @@ export function createWorld(server, { ai }) {
         return;
       }
       case 'sign': {
-        c.p.sign = clean(m.text, 30);
+        const sign = clean(m.text, 30);
+        if (sign === c.p.sign) return;
+        c.p.sign = sign;
         save();
-        broadcast(profileMsg(c.p));
+        sendProfile(c);
         return;
       }
       case 'status': { // 'game' = 正在玩游戏机
         const s = m.s === 'game' ? 'game' : '';
         if (s === (c.status || '')) return;
         c.status = s;
-        broadcast({ t: 'status', id: c.p.id, s });
+        throttle(c, 'status', 1000, () => broadcast({ t: 'status', id: c.p.id, s: c.status }));
         return;
       }
       case 'flag': {
@@ -226,8 +249,12 @@ export function createWorld(server, { ai }) {
       case 'lib': case 'book_open': case 'book_page': case 'book_close': case 'book_note': case 'book_unnote': case 'book_ask':
         return library.handle(c, m);
       case 'herb_pick': if (!c.seat) forage.pickHerb(c, m); return;
-      case 'fish_cast': return forage.cast(c, m);
-      case 'fish_hook': forage.hook(c); sendProfileLater(c); return;
+      case 'fish_cast':
+        if (c.fish) return;
+        // 客户端抛竿时已经进入钓鱼状态，拒绝时要回一条 fish_res 让它退出
+        if (!cooldown(c, 'cast', 1000)) return c.send({ t: 'fish_res', ok: false, text: '🎣 刚收竿，歇一下再抛吧' });
+        return forage.cast(c, m);
+      case 'fish_hook': if (forage.hook(c)) sendProfile(c); return; // 只有真钓到鱼，名帖才会变
       case 'fish_cancel': return forage.cancel(c);
       case 'farm_plant': case 'farm_water': case 'farm_harvest':
         if (c.seat) return;
